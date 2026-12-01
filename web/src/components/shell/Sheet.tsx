@@ -234,7 +234,7 @@ export function Sheet({
             <div className="h-1 w-9 rounded-xs bg-surface-3" />
           </div>
           {title && (
-            <h2 id={titleId} className="mb-3 text-title text-ink">
+            <h2 id={titleId} className="mb-3 text-title-lg text-ink">
               {title}
             </h2>
           )}

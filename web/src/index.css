@@ -1,13 +1,16 @@
-/* FIT Cadence — tokens and base.
-   Dawn lives on :root, Dusk under [data-theme="dark"] (set on <html> by
+/* FIT Plate Rack — tokens and base.
+   Light lives on :root, dark under [data-theme="dark"] (set on <html> by
    lib/theme.ts). Tailwind utilities read the runtime variables through
    `@theme inline`, so `bg-canvas` follows the theme without a rebuild.
 
-   The palette is monochrome with one accent. Greys carry the interface,
-   dark blue marks what is live or chosen, and amber and rose appear only
-   as status. Token names predate this palette (ember, sky): they name a
-   role (effort, rest), not the colour they once were. */
-@import '@fontsource-variable/manrope';
+   The palette is borrowed from competition bumper plates, and each plate
+   colour means one thing everywhere: red is effort and the action you
+   take, blue is rest, yellow is caution, green is recovered. Neutrals are
+   plain greys with no hue. Danger is a deeper red that always sits beside
+   a word. Token names predate this palette (ember, sky): they name a role
+   (effort, rest), not the colour. */
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/big-shoulders-display';
 @import 'tailwindcss';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -15,77 +18,82 @@
 :root {
   color-scheme: light;
 
-  /* Neutrals: cool greys with no hue of their own */
-  --canvas: #f3f4f6;
-  --surface: #ffffff;
-  --surface-2: #eef0f3;
-  --surface-3: #e3e6eb;
-  --hairline: #0b0f1a14;
-  --scrim: #0b0f1a80;
+  --canvas: #ffffff;
+  --surface: #f4f4f5;
+  --surface-2: #e9e9ec;
+  --surface-3: #dcdce0;
+  --hairline: #12131619;
+  --scrim: #12131680;
 
-  --ink: #0b0f1a;
-  --ink-2: #454c5c;
-  --ink-3: #5c6474;
-  --ink-4: #8a91a0;
+  --ink: #121316;
+  --ink-2: #43464d;
+  --ink-3: #5c6068;
+  --ink-4: #8b8f98;
   /* The select chevron, in ink-2: an SVG background can't read a var */
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23454c5c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343464d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-  /* The one accent: dark blue. Every blue in the app is a step of the
-     same ramp, so the interface and the charts read as one colour. */
-  --brand: #104281;
-  --brand-strong: #0d366b;
-  --brand-press: #0d366b;
-  --brand-soft: #e3eefc;
+  /* Red plate: the action you take and what is live or chosen */
+  --brand: #dd1f2a;
+  /* Red is kept for the action itself. The tonal steps of the role
+     (soft fills, strong text for links and chosen states) are ink, so
+     red never leaks into links, tints or secondary buttons. */
+  --brand-strong: #121316;
+  --brand-press: #c01822;
+  --brand-soft: #ececee;
   --on-brand: #ffffff;
 
-  /* Effort is the strongest neutral, not a hue: work reads as ink,
-     rest as blue. */
-  --ember: #3d4350;
-  --ember-strong: #0b0f1a;
-  --ember-soft: #e3e6eb;
+  /* Effort is the red plate too: work reads as red, rest as blue */
+  --ember: #dd1f2a;
+  --ember-strong: #b0121b;
+  --ember-soft: #fde3e3;
   --on-ember: #ffffff;
 
-  /* Rest and recovery: the lighter steps of the blue ramp */
-  --sky: #3987e5;
-  --sky-strong: #1c5cab;
-  --sky-soft: #d9e8fb;
+  /* Blue plate: rest and recovery */
+  --sky: #1d4fd8;
+  --sky-strong: #173fae;
+  --sky-soft: #e1e9fd;
   --on-sky: #ffffff;
 
-  /* Status only: caution and danger keep their hues because they mean
-     something, and always sit beside a word */
-  --amber: #bd7f17;
-  --amber-strong: #8f5e0c;
-  --amber-soft: #fbefd6;
-  --on-amber: #0b0f1a;
+  /* Yellow plate: caution. Text in yellow uses the strong step. */
+  --amber: #f2bd0a;
+  --amber-strong: #7a5b00;
+  --amber-soft: #fdf2c8;
+  --on-amber: #121316;
 
-  --rose: #cd3f3f;
-  --rose-strong: #ad2f2f;
-  --rose-soft: #fbe1e1;
+  /* Green plate: recovered, done, good to go */
+  --green: #15924a;
+  --green-strong: #0d6b34;
+  --green-soft: #dbf2e3;
+  --on-green: #ffffff;
+
+  /* Danger: a deeper red than the action, always beside a word */
+  --rose: #a5121b;
+  --rose-strong: #8a0e16;
+  --rose-soft: #f9dcdc;
   --on-rose: #ffffff;
 
-  /* Charts. Ordered data (sleep depth, heart-rate zones) walks the blue
-     ramp. Unordered series are the one place other hues appear: identity
-     needs them, and this order is validated for colour-vision
-     deficiency against both surfaces. */
-  --sleep-deep: #104281;
-  --sleep-rem: #2a78d6;
-  --sleep-light: #86b6ef;
-  --sleep-awake: #d5d9e0;
-  --zone-1: #86b6ef;
-  --zone-2: #5598e7;
-  --zone-3: #2a78d6;
-  --zone-4: #1c5cab;
-  --zone-5: #104281;
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --series-4: #eda100;
+  /* Charts. Sleep walks the blue (rest) ramp. Heart-rate zones climb the
+     plates in weight order: 5 kg white, 10 green, 15 yellow, 20 blue,
+     25 red. Unordered series lead with the plate colours. */
+  --sleep-deep: #173fae;
+  --sleep-rem: #4c7bf0;
+  --sleep-light: #a9c0f8;
+  --sleep-awake: #dcdce0;
+  --zone-1: #b9bcc4;
+  --zone-2: #15924a;
+  --zone-3: #f2bd0a;
+  --zone-4: #1d4fd8;
+  --zone-5: #dd1f2a;
+  --series-1: #1d4fd8;
+  --series-2: #dd1f2a;
+  --series-3: #15924a;
+  --series-4: #d9a400;
   --series-5: #e87ba4;
-  --series-6: #008300;
+  --series-6: #0f7c7c;
   --series-7: #6250d6;
 
-  --shadow-lift: 0 1px 2px #0b0f1a0f, 0 12px 32px -16px #0b0f1a33;
-  --shadow-float: 0 16px 40px -12px #0b0f1a59;
+  --shadow-lift: 0 0 0 1px #12131612;
+  --shadow-float: 0 18px 40px -14px #12131666, 0 0 0 1px #1213160f;
 
   /* Motion */
   --motion-quick: 120ms;
@@ -97,73 +105,75 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --canvas: #0a0b0e;
-  --surface: #131519;
-  --surface-2: #1b1e24;
-  --surface-3: #262a32;
-  --hairline: #eef1f614;
+  --canvas: #0e0f11;
+  --surface: #18191c;
+  --surface-2: #222327;
+  --surface-3: #2e2f34;
+  --hairline: #f4f4f514;
   --scrim: #00000099;
 
-  --ink: #eef1f6;
-  --ink-2: #a9afbb;
-  --ink-3: #878e9b;
-  --ink-4: #636a77;
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9afbb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ink: #f4f4f5;
+  --ink-2: #b4b6bd;
+  --ink-3: #91949c;
+  --ink-4: #686b74;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4b6bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-  /* On a dark surface the fill steps up the ramp to stay visible; the
-     deep navy lives in the soft tint behind tonal controls. */
-  /* The fill has to clear 3:1 against its own tracks (surface-3,
-     brand-soft) as well as carry a white label; pressed steps darker. */
-  --brand: #2874d0;
-  --brand-strong: #86b6ef;
-  --brand-press: #256abf;
-  --brand-soft: #10294d;
+  --brand: #e8272f;
+  --brand-strong: #f4f4f5;
+  --brand-press: #c91f27;
+  --brand-soft: #2a2b30;
   --on-brand: #ffffff;
 
-  --ember: #b4bac6;
-  --ember-strong: #eef1f6;
-  --ember-soft: #2b3038;
-  --on-ember: #0a0b0e;
+  --ember: #e8272f;
+  --ember-strong: #ff8a8f;
+  --ember-soft: #3d1517;
+  --on-ember: #ffffff;
 
-  --sky: #6da7ec;
-  --sky-strong: #9ec5f4;
-  --sky-soft: #13294a;
-  --on-sky: #0a0b0e;
+  --sky: #4c7dff;
+  --sky-strong: #a3bbff;
+  --sky-soft: #15224a;
+  --on-sky: #0e0f11;
 
-  --amber: #e6a83c;
-  --amber-strong: #f2c46a;
-  --amber-soft: #3b2d12;
-  --on-amber: #0a0b0e;
+  --amber: #ffd23a;
+  --amber-strong: #ffe07a;
+  --amber-soft: #3a2f0b;
+  --on-amber: #0e0f11;
 
-  --rose: #ee6b6b;
-  --rose-strong: #f59a9a;
-  --rose-soft: #43201f;
-  --on-rose: #0a0b0e;
+  --green: #2fc46a;
+  --green-strong: #85e3aa;
+  --green-soft: #10331f;
+  --on-green: #0e0f11;
+
+  --rose: #f05252;
+  --rose-strong: #ff9e9e;
+  --rose-soft: #421618;
+  --on-rose: #0e0f11;
 
   /* The ramp runs the other way here: more is brighter */
-  --sleep-deep: #9ec5f4;
-  --sleep-rem: #3987e5;
-  --sleep-light: #184f95;
-  --sleep-awake: #3a3f49;
-  --zone-1: #184f95;
-  --zone-2: #256abf;
-  --zone-3: #3987e5;
-  --zone-4: #6da7ec;
-  --zone-5: #9ec5f4;
-  --series-1: #3987e5;
-  --series-2: #d95926;
-  --series-3: #199e70;
-  --series-4: #c98500;
-  --series-5: #d55181;
-  --series-6: #008300;
+  --sleep-deep: #a3bbff;
+  --sleep-rem: #4c7dff;
+  --sleep-light: #24408f;
+  --sleep-awake: #3a3c43;
+  --zone-1: #5c5f68;
+  --zone-2: #2fc46a;
+  --zone-3: #ffd23a;
+  --zone-4: #4c7dff;
+  --zone-5: #ff3b44;
+  --series-1: #4c7dff;
+  --series-2: #ff3b44;
+  --series-3: #2fc46a;
+  --series-4: #e0b000;
+  --series-5: #e0709a;
+  --series-6: #22a3a3;
   --series-7: #9085e9;
 
-  --shadow-lift: 0 0 0 1px #eef1f60f;
-  --shadow-float: 0 16px 40px -12px #00000099, 0 0 0 1px #eef1f614;
+  --shadow-lift: 0 0 0 1px #f4f4f50f;
+  --shadow-float: 0 16px 40px -12px #00000099, 0 0 0 1px #f4f4f514;
 }
 
 @theme inline {
-  --font-sans: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
+  --font-display: 'Big Shoulders Display Variable', 'Big Shoulders Display', 'Arial Narrow', sans-serif;
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -198,6 +208,11 @@
   --color-amber-soft: var(--amber-soft);
   --color-on-amber: var(--on-amber);
 
+  --color-green: var(--green);
+  --color-green-strong: var(--green-strong);
+  --color-green-soft: var(--green-soft);
+  --color-on-green: var(--on-green);
+
   --color-rose: var(--rose);
   --color-rose-strong: var(--rose-strong);
   --color-rose-soft: var(--rose-soft);
@@ -227,11 +242,11 @@
 }
 
 @theme {
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
   --radius-pill: 999px;
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -245,22 +260,24 @@
   --container-column: 720px;
 
   /* Type scale: text-<name> sets size, line height, weight and tracking */
-  --text-display-xl: 64px;
-  --text-display-xl--line-height: 1;
-  --text-display-xl--font-weight: 600;
-  --text-display-xl--letter-spacing: -0.02em;
-  --text-display-lg: 48px;
-  --text-display-lg--line-height: 52px;
-  --text-display-lg--font-weight: 600;
-  --text-display-lg--letter-spacing: -0.02em;
-  --text-display: 36px;
-  --text-display--line-height: 40px;
-  --text-display--font-weight: 600;
-  --text-display--letter-spacing: -0.015em;
-  --text-title-lg: 26px;
-  --text-title-lg--line-height: 32px;
-  --text-title-lg--font-weight: 600;
-  --text-title-lg--letter-spacing: -0.01em;
+  /* Display steps are set in Big Shoulders (see the base layer): a
+     condensed face needs more size and weight to carry the same presence. */
+  --text-display-xl: 80px;
+  --text-display-xl--line-height: 0.9;
+  --text-display-xl--font-weight: 800;
+  --text-display-xl--letter-spacing: -0.01em;
+  --text-display-lg: 60px;
+  --text-display-lg--line-height: 0.92;
+  --text-display-lg--font-weight: 800;
+  --text-display-lg--letter-spacing: -0.01em;
+  --text-display: 44px;
+  --text-display--line-height: 0.95;
+  --text-display--font-weight: 800;
+  --text-display--letter-spacing: -0.005em;
+  --text-title-lg: 32px;
+  --text-title-lg--line-height: 1;
+  --text-title-lg--font-weight: 800;
+  --text-title-lg--letter-spacing: 0;
   --text-title: 20px;
   --text-title--line-height: 26px;
   --text-title--font-weight: 600;
@@ -282,10 +299,10 @@
   --text-micro--line-height: 14px;
   --text-micro--font-weight: 500;
   --text-micro--letter-spacing: 0.01em;
-  --text-numeric-lg: 22px;
-  --text-numeric-lg--line-height: 26px;
-  --text-numeric-lg--font-weight: 600;
-  --text-numeric-lg--letter-spacing: -0.01em;
+  --text-numeric-lg: 28px;
+  --text-numeric-lg--line-height: 28px;
+  --text-numeric-lg--font-weight: 800;
+  --text-numeric-lg--letter-spacing: 0;
 
   --animate-pop: pop var(--motion-base) var(--ease-standard);
   @keyframes pop {
@@ -320,6 +337,15 @@
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
+  /* The scoreboard face: big titles and big numbers */
+  .text-display-xl,
+  .text-display-lg,
+  .text-display,
+  .text-title-lg,
+  .text-numeric-lg,
+  .font-display {
+    font-family: var(--font-display);
+  }
   ::selection {
     background: var(--brand-soft);
     color: var(--brand-strong);
@@ -328,7 +354,7 @@
     outline: none;
   }
   :focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
   input,

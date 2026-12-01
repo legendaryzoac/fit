@@ -20,8 +20,8 @@ import { Segment } from './Segment'
 import { Sheet } from './Sheet'
 
 const THEMES: Array<{ value: ThemePref; label: string }> = [
-  { value: 'light', label: 'Dawn' },
-  { value: 'dark', label: 'Dusk' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
   { value: 'auto', label: 'Auto' },
 ]
 

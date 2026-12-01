@@ -1,5 +1,5 @@
 /**
- * Theme: Dawn (light), Dusk (dark) or auto. The preference is a device
+ * Theme: light, dark or auto. The preference is a device
  * setting, so it is stored unprefixed and applies to demo mode too. The
  * resolved theme lands on <html data-theme> where index.css reads it.
  */
@@ -7,7 +7,7 @@ export type ThemePref = 'light' | 'dark' | 'auto'
 export type Theme = 'light' | 'dark'
 
 const KEY = 'fit.theme'
-const CANVAS: Record<Theme, string> = { light: '#f3f4f6', dark: '#0a0b0e' }
+const CANVAS: Record<Theme, string> = { light: '#ffffff', dark: '#0e0f11' }
 
 const listeners = new Set<() => void>()
 const media =

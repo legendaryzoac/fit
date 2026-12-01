@@ -113,7 +113,7 @@ export function Countdown({
             />
           </svg>
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-[44px] leading-[48px] font-semibold tracking-[-0.02em] text-ink tabular-nums">
+            <span className="font-display text-[68px] leading-none font-extrabold text-ink tabular-nums">
               {time}
             </span>
           </div>
