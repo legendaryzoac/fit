@@ -13,7 +13,7 @@ export const NO_SPINNER =
 /** A well while focused: lifts to the surface with an inset brand ring
  * (the ring replaces the page-level focus outline). */
 export const WELL_FOCUS =
-  'focus:bg-surface focus:[box-shadow:inset_0_0_0_1.5px_var(--brand)] focus-visible:outline-none'
+  'focus:bg-surface focus:[box-shadow:inset_0_0_0_1.5px_var(--mark)] focus-visible:outline-none'
 
 const WELL =
   'motion-quick w-full min-h-11 rounded-sm bg-surface-2 px-3.5 text-body text-ink ' +

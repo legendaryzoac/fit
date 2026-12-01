@@ -21,7 +21,7 @@ export function Segment<T extends string>({
       onKeyDown={(e) =>
         rovingKeyDown(e, options, value, onChange, '[role="radio"]')
       }
-      className={`inline-flex rounded-pill bg-surface-2 p-1 ${block ? 'w-full' : ''}`}
+      className={`inline-flex rounded-pill bg-surface-2 p-1 plates:rounded-md ${block ? 'w-full' : ''}`}
     >
       {options.map((o, i) => {
         const selected = o.value === value
@@ -33,7 +33,7 @@ export function Segment<T extends string>({
             aria-checked={selected}
             tabIndex={rovingTabIndex(options, value, i)}
             onClick={() => onChange(o.value)}
-            className={`motion-base h-8 rounded-pill text-[14px] whitespace-nowrap transition-[background-color,color,box-shadow] ${
+            className={`motion-base h-8 rounded-pill plates:rounded-sm text-[14px] whitespace-nowrap transition-[background-color,color,box-shadow] ${
               block ? 'flex-1 px-2' : 'px-3.5'
             } ${
               selected

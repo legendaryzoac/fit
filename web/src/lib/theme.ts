@@ -3,11 +3,17 @@
  * setting, so it is stored unprefixed and applies to demo mode too. The
  * resolved theme lands on <html data-theme> where index.css reads it.
  */
+import { applyStyle, getStyle, subscribeStyle, type Style } from './style'
+
 export type ThemePref = 'light' | 'dark' | 'auto'
 export type Theme = 'light' | 'dark'
 
 const KEY = 'fit.theme'
-const CANVAS: Record<Theme, string> = { light: '#f3f4f6', dark: '#0a0b0e' }
+/** The canvas colour per style, for the system bars' theme-color. */
+const CANVAS: Record<Style, Record<Theme, string>> = {
+  classic: { light: '#f3f4f6', dark: '#0a0b0e' },
+  plates: { light: '#ffffff', dark: '#0e0f11' },
+}
 
 const listeners = new Set<() => void>()
 const media =
@@ -38,7 +44,7 @@ function apply(): void {
   for (const meta of document.querySelectorAll<HTMLMetaElement>(
     'meta[name="theme-color"]',
   )) {
-    meta.content = CANVAS[theme]
+    meta.content = CANVAS[getStyle()][theme]
   }
   for (const fn of listeners) fn()
 }
@@ -60,6 +66,8 @@ export function subscribeTheme(fn: () => void): () => void {
 
 /** Call once before the first render. */
 export function initTheme(): void {
+  applyStyle()
+  subscribeStyle(apply)
   apply()
   media?.addEventListener('change', () => {
     if (getThemePref() === 'auto') apply()

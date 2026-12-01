@@ -2615,7 +2615,7 @@ export function Workouts({
     content = (
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-title-lg text-ink">Plan</h1>
+          <h1 className="text-title-lg text-ink plates:text-display">Plan</h1>
           {activeMeso(mesos) && (
             <Button
               variant="ghost"
@@ -2709,7 +2709,7 @@ export function Workouts({
     content = (
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-title-lg text-ink">Log</h1>
+          <h1 className="text-title-lg text-ink plates:text-display">Log</h1>
           <div className="flex items-center gap-1">
             <Button variant="quiet" size="sm" onClick={() => setMode({ m: 'past' })}>
               Add past session
