@@ -9,6 +9,7 @@ import {
   subscribeTheme,
   type ThemePref,
 } from '../../lib/theme'
+import { setStyle, useStyle, type Style } from '../../lib/style'
 import { getUnitPref, setUnitPref, subscribeUnit, type WeightUnit } from '../../lib/units'
 import { Banner } from '../cadence/Banner'
 import { Button } from '../cadence/Button'
@@ -20,9 +21,21 @@ import { Segment } from './Segment'
 import { Sheet } from './Sheet'
 
 const THEMES: Array<{ value: ThemePref; label: string }> = [
+  { value: 'light', label: 'Dawn' },
+  { value: 'dark', label: 'Dusk' },
+  { value: 'auto', label: 'Auto' },
+]
+
+/** Plate Rack names the themes plainly; Classic keeps Dawn and Dusk. */
+const PLATE_THEMES: Array<{ value: ThemePref; label: string }> = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
   { value: 'auto', label: 'Auto' },
+]
+
+const STYLES: Array<{ value: Style; label: string }> = [
+  { value: 'classic', label: 'Classic' },
+  { value: 'plates', label: 'Plate Rack' },
 ]
 
 const UNITS: Array<{ value: WeightUnit; label: string }> = [
@@ -153,6 +166,7 @@ export function SettingsSheet({
   api: Api
 }) {
   const pref = useSyncExternalStore(subscribeTheme, getThemePref, getThemePref)
+  const style = useStyle()
   const unit = useSyncExternalStore(subscribeUnit, getUnitPref, getUnitPref)
 
   return (
@@ -163,9 +177,21 @@ export function SettingsSheet({
       {demo && <p className="text-caption text-ink-3">Changes stay in this browser.</p>}
 
       <div className="mt-6 flex items-center justify-between gap-4">
+        <span className="text-body font-medium text-ink">Style</span>
+        <Segment
+          options={STYLES}
+          value={style}
+          onChange={setStyle}
+          ariaLabel="Style"
+        />
+      </div>
+
+      <div className="mt-6 h-px bg-hairline" />
+
+      <div className="mt-6 flex items-center justify-between gap-4">
         <span className="text-body font-medium text-ink">Theme</span>
         <Segment
-          options={THEMES}
+          options={style === 'plates' ? PLATE_THEMES : THEMES}
           value={pref}
           onChange={setThemePref}
           ariaLabel="Theme"

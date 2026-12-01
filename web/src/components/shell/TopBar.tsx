@@ -22,14 +22,16 @@ export function TopBar({
     <header className="sticky top-0 z-40 flex h-topbar items-center justify-between bg-canvas px-4">
       <div className="flex items-center gap-2">
         <BrandMark className="h-6 w-6" />
-        <span className="font-display text-[24px] leading-none font-extrabold text-ink">FIT</span>
+        <span className="text-[15px] font-semibold text-ink plates:font-display plates:text-[24px] plates:leading-none plates:font-extrabold">
+          FIT
+        </span>
       </div>
       <span className="text-caption font-semibold text-ink-2">
         {todayLabel()}
       </span>
       <div className="flex items-center gap-1">
         {demo && (
-          <span className="inline-flex h-7 items-center rounded-sm bg-brand-soft px-2.5 text-caption font-semibold text-brand-strong">
+          <span className="inline-flex h-7 items-center rounded-pill bg-brand-soft plates:rounded-sm px-2.5 text-caption font-semibold text-brand-strong">
             Demo
           </span>
         )}

@@ -1430,7 +1430,7 @@ export function Trends({
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-display text-ink">Trends</h1>
+      <h1 className="text-title-lg text-ink plates:text-display">Trends</h1>
       <Chips options={groups} value={group} onChange={setPicked} ariaLabel="Trends" />
 
       {landing.banner && (

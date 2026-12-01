@@ -35,23 +35,23 @@ export function CoachHero({
   return (
     <section className="flex flex-col gap-3.5 pt-1">
       <div>
-        <h1 className="text-display-lg text-ink">
+        <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em] text-ink plates:font-display plates:text-display-lg plates:leading-[0.92] plates:font-extrabold plates:tracking-[-0.01em]">
           {greeting}
         </h1>
-        {context && <p className="mt-2 text-caption text-ink-2">{context}</p>}
+        {context && <p className="mt-1.5 text-caption text-ink-2">{context}</p>}
       </div>
 
       <button
         type="button"
         onClick={onOpen}
-        className="pressable flex h-13 w-full items-center justify-between gap-3 rounded-md bg-surface pr-1.5 pl-4 text-left"
+        className="pressable flex h-13 w-full items-center justify-between gap-3 rounded-pill bg-surface pr-1.5 pl-5 text-left shadow-lift plates:rounded-md plates:pl-4 plates:shadow-none"
       >
         <span className="truncate text-body text-ink-2">
           {busy ? 'Coach is on it' : prompt}
         </span>
         <span
           aria-hidden="true"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-brand text-on-brand"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-brand text-on-brand"
         >
           <IconArrowUp />
         </span>
@@ -65,7 +65,7 @@ export function CoachHero({
               type="button"
               disabled={busy}
               onClick={() => onChip(c.say)}
-              className="pressable h-9 shrink-0 rounded-pill border-[1.5px] border-ink px-3.5 text-[14px] font-semibold text-ink disabled:opacity-40"
+              className="pressable h-9 shrink-0 rounded-pill bg-surface-2 px-3.5 text-[14px] font-medium text-ink-2 plates:border-[1.5px] plates:border-ink plates:bg-transparent plates:font-semibold plates:text-ink disabled:opacity-40"
             >
               {c.label}
             </button>

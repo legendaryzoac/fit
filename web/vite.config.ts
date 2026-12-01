@@ -28,7 +28,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
         // Fonts ship every script; only the latin upright faces are precached
-        globIgnores: ['**/*-{latin-ext,vietnamese}-*', '**/*-italic.*', '**/instrument-sans-*-{standard,wdth}-*'],
+        globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,latin-ext,vietnamese}-*', '**/*-italic.*', '**/instrument-sans-*-{standard,wdth}-*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         // Never cache API responses in the SW — the app layer handles

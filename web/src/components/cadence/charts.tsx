@@ -1,6 +1,6 @@
 /**
  * Cadence charts: Recharts restyled with the theme variables so every
- * series follows light and dark. This module carries the Recharts
+ * series follows Dawn and Dusk. This module carries the Recharts
  * dependency — import it only from screens that are lazy-loaded.
  */
 import type { Key, ReactNode } from 'react'

@@ -33,12 +33,14 @@ import { Card, CardHead } from './cadence/Card'
 import { ListItem } from './cadence/ListItem'
 import { MetricTile } from './cadence/MetricTile'
 import { PlateLoad } from './cadence/PlateLoad'
+import { RecoveryRing } from './cadence/RecoveryRing'
 import { StatusPill } from './cadence/StatusPill'
 import { WeekStrip } from './cadence/WeekStrip'
 import { CheckinCard } from './Checkin'
 import { CoachHero, type CoachChip } from './coach/CoachHero'
 import { DayPlanCard } from './coach/DayPlanCard'
 import { IconRecover } from './shell/icons'
+import { useStyle } from '../lib/style'
 
 function greeting(hour: number): string {
   if (hour < 12) return 'Good morning'
@@ -164,6 +166,7 @@ export function Today({
   const stale = latestAgeDays != null && latestAgeDays > 2
   // Fresh: a scored recovery at most two days old. A 3-to-7-day gap gets
   // a banner; anything older (or no data at all) is training alone.
+  const plates = useStyle() === 'plates'
   const fresh = latest != null && !stale
   const staleBanner = stale && latestAgeDays != null && latestAgeDays <= 7
   const score = stale ? null : (latest?.recoveryScore ?? null)
@@ -519,28 +522,47 @@ export function Today({
       <Card hero>
         {fresh && score != null && (
           <>
-            <div className="flex items-end gap-4">
-              <p
-                className="flex shrink-0 items-baseline text-ink"
-                aria-label={`Readiness ${Math.round(score)} percent`}
-              >
-                <span className="font-display text-[104px] leading-[0.8] font-extrabold">
-                  {Math.round(score)}
-                </span>
-                <span className="font-display text-title-lg text-ink-3">%</span>
-              </p>
-              <div className="min-w-0 pb-1">
-                <p className="text-caption font-semibold text-ink-2">Readiness</p>
-                {verdict && (
-                  <p className="mt-0.5 text-title-sm text-ink">{verdict}</p>
+            {plates ? (
+              <>
+                <div className="flex items-end gap-4">
+                  <p
+                    className="flex shrink-0 items-baseline text-ink"
+                    aria-label={`Readiness ${Math.round(score)} percent`}
+                  >
+                    <span className="font-display text-[104px] leading-[0.8] font-extrabold">
+                      {Math.round(score)}
+                    </span>
+                    <span className="font-display text-title-lg text-ink-3">%</span>
+                  </p>
+                  <div className="min-w-0 pb-1">
+                    <p className="text-caption font-semibold text-ink-2">Readiness</p>
+                    {verdict && (
+                      <p className="mt-0.5 text-title-sm text-ink">{verdict}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <PlateLoad score={score} />
+                </div>
+                {vitals.length > 0 && (
+                  <p className="mt-3 text-caption text-ink-3">{vitals.join(' · ')}</p>
                 )}
+              </>
+            ) : (
+              <div className="flex items-center gap-5">
+                <RecoveryRing score={score} size="lg" />
+                <div className="min-w-0">
+                  <p className="text-eyebrow text-ink-2">Readiness</p>
+                  {verdict && (
+                    <p className="mt-0.5 text-body-lg text-ink">{verdict}</p>
+                  )}
+                  {vitals.length > 0 && (
+                    <p className="mt-1 text-caption text-ink-3">
+                      {vitals.join(' · ')}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="mt-4">
-              <PlateLoad score={score} />
-            </div>
-            {vitals.length > 0 && (
-              <p className="mt-3 text-caption text-ink-3">{vitals.join(' · ')}</p>
             )}
             <div className="my-4 h-px bg-hairline" />
           </>
@@ -597,7 +619,7 @@ export function Today({
                     : 'down'
               }
               values={hrvSeries}
-              tone="rest"
+              tone={plates ? 'rest' : 'brand'}
             />
           )}
           {rhr != null && (

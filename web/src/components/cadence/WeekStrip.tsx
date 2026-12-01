@@ -19,7 +19,7 @@ export function WeekStrip({ days }: { days: WeekDay[] }) {
         const face = d.done
           ? 'bg-brand text-on-brand'
           : d.planned
-            ? 'border-[1.5px] border-ink text-ink'
+            ? 'bg-brand-soft text-brand-strong plates:border-[1.5px] plates:border-ink plates:bg-transparent plates:text-ink'
             : 'bg-surface-2 text-ink-3'
         return (
           <div key={i} className="flex flex-col items-center gap-1.5">
@@ -30,7 +30,7 @@ export function WeekStrip({ days }: { days: WeekDay[] }) {
                 d.today
                   ? {
                       boxShadow:
-                        '0 0 0 2px var(--surface), 0 0 0 4px var(--ink)',
+                        '0 0 0 2px var(--surface), 0 0 0 4px var(--mark)',
                     }
                   : undefined
               }

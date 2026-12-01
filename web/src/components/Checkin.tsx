@@ -76,20 +76,20 @@ function MiniSpark({
           key={i}
           points={r}
           fill="none"
-          stroke="var(--ink-2)"
+          stroke="var(--mark)"
           strokeWidth="2"
           strokeLinejoin="round"
         />
       ))}
       {singles.map(([cx, cy], i) => (
-        <circle key={`s${i}`} cx={cx} cy={cy} r="2" fill="var(--ink-2)" />
+        <circle key={`s${i}`} cx={cx} cy={cy} r="2" fill="var(--mark)" />
       ))}
       {last != null && (
         <circle
           cx={x(points.length - 1)}
           cy={y(last)}
           r="3.5"
-          fill="var(--ink-2)"
+          fill="var(--mark)"
         />
       )}
     </svg>

@@ -29,7 +29,7 @@ function grid(n: number, check: boolean): string {
 }
 
 const CELL =
-  'motion-quick min-h-11 w-full min-w-0 rounded-xs bg-surface-2 text-center text-title-sm font-semibold text-ink ' +
+  'motion-quick min-h-11 w-full min-w-0 rounded-sm bg-surface-2 text-center text-title-sm font-semibold text-ink ' +
   `placeholder:font-medium placeholder:text-ink-3 transition-[background-color,box-shadow] ${WELL_FOCUS} ${NO_SPINNER}`
 
 /** One logged set: number circle, the fields, a check and a remove. */
@@ -57,7 +57,9 @@ export function SetRow({
       <div className={grid(fields.length, check)}>
         <span
           className={`flex h-7 w-7 items-center justify-center rounded-pill text-caption font-semibold ${
-            done ? 'bg-green-soft text-green-strong' : 'bg-surface-2 text-ink-2'
+            done
+              ? 'bg-brand-soft text-brand-strong plates:bg-green-soft plates:text-green-strong'
+              : 'bg-surface-2 text-ink-2'
           }`}
         >
           {index}
@@ -82,9 +84,9 @@ export function SetRow({
             onClick={onToggleDone}
             aria-pressed={done}
             aria-label={`Set ${index} done`}
-            className={`pressable motion-base flex h-11 w-11 items-center justify-center rounded-sm transition-[background-color,color] ${
+            className={`pressable motion-base flex h-11 w-11 items-center justify-center rounded-control transition-[background-color,color] ${
               done
-                ? 'bg-green text-on-green'
+                ? 'bg-brand text-on-brand plates:bg-green plates:text-on-green'
                 : 'bg-surface-2 text-ink-3 hover:bg-surface-3'
             }`}
           >

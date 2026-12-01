@@ -76,7 +76,7 @@ function Chip({
       onClick={onClick}
       className={`pressable h-9 shrink-0 rounded-pill px-3.5 text-[14px] ${
         selected
-          ? 'bg-ink font-semibold text-canvas'
+          ? 'bg-brand-soft font-semibold text-brand-strong plates:bg-ink plates:text-canvas'
           : 'bg-surface-2 font-medium text-ink-2'
       }`}
     >
@@ -1046,7 +1046,7 @@ export function MesoSetup({
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-pill text-caption font-semibold ${
                           count > 0
-                            ? 'border-[1.5px] border-ink text-ink'
+                            ? 'bg-brand-soft text-brand-strong plates:border-[1.5px] plates:border-ink plates:bg-transparent plates:text-ink'
                             : 'bg-surface-2 text-ink-3'
                         }`}
                       >

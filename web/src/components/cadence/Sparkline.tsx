@@ -1,7 +1,7 @@
 export type SparkTone = 'brand' | 'effort' | 'rest'
 
 const TONE: Record<SparkTone, string> = {
-  brand: 'var(--ink-2)',
+  brand: 'var(--mark)',
   effort: 'var(--ember)',
   rest: 'var(--sky)',
 }
