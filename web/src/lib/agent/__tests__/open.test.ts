@@ -2,8 +2,11 @@
 // coach what is rested and what is short of its week, from timestamps.
 import { describe, expect, it } from 'vitest'
 import type { Mesocycle } from '../../mesocycle'
+import { builtinReply } from '../builtin'
 import { openTraining, readyMuscles, type OpenTraining } from '../open'
-import { prepare } from '../snapshot'
+import { checkDayPlan } from '../plan'
+import { prepare, stateBlock } from '../snapshot'
+import type { AgentContext, AgentReply, AssistantBlock } from '../types'
 import { BLOCK, NOW, makeCtx, strength } from './fixtures'
 
 const DAY = 86_400_000
@@ -129,5 +132,142 @@ describe('open_training in the snapshot', () => {
     expect(open.not_trained_in_4_weeks).toContain('calves')
     // It rides on every request, so it has to stay small
     expect(JSON.stringify(open).length).toBeLessThan(1600)
+  })
+})
+
+const NO_TRIM = {
+  keep_first_exercises: 0,
+  drop_sets_per_exercise: 0,
+  hold_load: false,
+  swaps: [],
+}
+
+const composed = (exercises: Array<{ name: string; sets: number }>) => ({
+  headline: 'Session',
+  rationale: 'Composed.',
+  items: [{ option_id: 'custom', note: '', trim: NO_TRIM }],
+  custom_session: { title: 'Upper', exercises },
+})
+
+const check = (ctx: AgentContext, input: unknown) => {
+  const prep = prepare(ctx)
+  return checkDayPlan(input, ctx, prep.options, prep.catalog, 'live')
+}
+
+describe('a composed session and the 48-hour rule', () => {
+  it('names a muscle trained inside 48 hours and leaves it in', () => {
+    const out = check(
+      noBlock(),
+      composed([
+        { name: 'Bench press', sets: 3 },
+        { name: 'Incline dumbbell press', sets: 2 },
+        { name: 'Barbell row', sets: 3 },
+      ]),
+    )
+    expect(out.plan?.items[0]).toMatchObject({
+      kind: 'custom',
+      exercises: [
+        { name: 'Bench press', sets: 3 },
+        { name: 'Incline dumbbell press', sets: 2 },
+        { name: 'Barbell row', sets: 3 },
+      ],
+    })
+    // Once per muscle, and only for the one that is not rested
+    expect(out.adjustments).toEqual([
+      'Upper: Chest was trained 14 hours ago (Push), short of the 48 hours of rest it needs.',
+    ])
+  })
+
+  it('says nothing about rested muscles', () => {
+    const out = check(noBlock(), composed([{ name: 'Back squat', sets: 3 }]))
+    expect(out.adjustments).toEqual([])
+  })
+
+  it('leaves a block’s composed session to the block', () => {
+    const ctx = makeCtx({ workouts: [PUSH] })
+    const out = check(ctx, composed([{ name: 'Bench press', sets: 3 }]))
+    expect(out.adjustments).toEqual([])
+  })
+})
+
+describe('the built-in coach without a block', () => {
+  const ask = (text: string, ctx: AgentContext): AgentReply => {
+    const { state } = prepare(ctx)
+    return builtinReply([
+      { role: 'user', content: [{ type: 'text', text: stateBlock(state) }, { type: 'text', text }] },
+    ])
+  }
+  const planOf = (r: AgentReply) => {
+    const c = r.content.find(
+      (b): b is Extract<AssistantBlock, { type: 'tool_use' }> =>
+        b.type === 'tool_use' && b.name === 'set_day_plan',
+    )
+    if (!c) throw new Error('no day plan in the reply')
+    return c.input as {
+      headline: string
+      rationale: string
+      items: Array<{ option_id: string }>
+      custom_session: { title: string; exercises: Array<{ name: string; sets: number }> } | null
+    }
+  }
+  const muscles = (ctx: AgentContext, rows: Array<{ name: string }>) =>
+    rows.map((r) => ctx.lookup(r.name))
+
+  it('rests Monday’s push on Tuesday and trains what was logged', () => {
+    const ctx = noBlock()
+    const plan = planOf(ask('Plan my day', ctx))
+    const rows = plan.custom_session!.exercises
+    for (const m of muscles(ctx, rows)) {
+      expect(['chest', 'shoulders', 'triceps']).not.toContain(m)
+    }
+    // Logged lifts first, big muscles ahead of small
+    expect(rows.slice(0, 3).map((r) => r.name)).toEqual([
+      'Back squat',
+      'Romanian deadlift',
+      'Barbell row',
+    ])
+    expect(rows.length).toBeLessThanOrEqual(4)
+    for (const r of rows) expect(r.sets).toBeGreaterThanOrEqual(2)
+    expect(plan.rationale).toMatch(/Push was yesterday/)
+    expect(plan.items.map((i) => i.option_id)).toEqual(['warmup', 'custom', 'cooldown', 'routine:sleep'])
+    // The engine takes it as written: nothing capped, nothing unrested
+    const out = check(ctx, plan)
+    expect(out.errors).toEqual([])
+    expect(out.adjustments).toEqual([])
+  })
+
+  it('puts a focus muscle in, with a set more, even when time is short', () => {
+    const ctx = noBlock({ openFocus: ['calves'] })
+    const plan = planOf(ask('Only have 20 min, what should I do today?', ctx))
+    const rows = plan.custom_session!.exercises
+    expect(rows).toContainEqual({ name: 'Calf raise', sets: 4 })
+    expect(rows.reduce((n, r) => n + r.sets, 0)).toBeLessThanOrEqual(6)
+    expect(plan.rationale).toMatch(/Calves first/)
+  })
+
+  it('calls a rest day when nothing has had its 48 hours', () => {
+    const everything = strength(1, 'Full body', [
+      ['Bench press', 2, 185, 8],
+      ['Barbell row', 2, 155, 8],
+      ['Overhead press', 2, 115, 8],
+      ['Face pull', 2, 40, 15],
+      ['Shrug', 2, 135, 12],
+      ['Dumbbell curl', 2, 30, 12],
+      ['Triceps pushdown', 2, 60, 12],
+      ['Back squat', 2, 225, 6],
+      ['Leg curl', 2, 90, 12],
+      ['Deadlift', 2, 275, 5],
+      ['Calf raise', 2, 135, 12],
+    ])
+    const plan = planOf(ask('Plan my day', noBlock({ workouts: [everything] })))
+    expect(plan.custom_session).toBeNull()
+    expect(plan.headline).toMatch(/^Rest day/)
+    expect(plan.rationale).toMatch(/48 hours/)
+  })
+
+  it('still runs a template the athlete names', () => {
+    const plan = planOf(ask('Do the Upper day', noBlock()))
+    expect(plan.custom_session).toBeNull()
+    expect(plan.items.map((i) => i.option_id)).toContain('template:1')
   })
 })

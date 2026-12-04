@@ -104,6 +104,8 @@ export interface AgentEffects {
   saveCheckin: (patch: Partial<Checkin>) => void
   setDayPlan: (plan: DayPlan) => void
   addNote: (note: CoachNote) => void
+  /** Open-training focus muscles; an empty list clears them. */
+  setFocus: (muscles: string[]) => void
 }
 
 // ---- day plan ----
@@ -212,6 +214,7 @@ export type CoachCard =
     }
   | { type: 'choices'; options: string[] }
   | { type: 'note'; note: CoachNote }
+  | { type: 'focus'; muscles: string[] }
   | { type: 'checkin'; saved: Partial<Checkin> }
 
 export interface ThreadEntry {

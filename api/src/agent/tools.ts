@@ -307,6 +307,23 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
         },
       },
     },
+    {
+      name: 'set_focus',
+      description:
+        'Set the muscles to prioritise when training without a block, so they appear as state.open_training.focus from now on and come first when you compose a session. Call it when the athlete says which muscles they want to bring up. It replaces the current focus; an empty list clears it. The athlete can also edit it in settings. A block keeps its own focus_muscles.',
+      input_schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['muscles'],
+        properties: {
+          muscles: {
+            type: 'array',
+            description: 'Up to 3 muscles, most important first. Empty to clear.',
+            items: { type: 'string', enum: FOCUS_MUSCLES },
+          },
+        },
+      },
+    },
   ]
   return strict ? tools.map((t) => ({ ...t, strict: true })) : tools
 }

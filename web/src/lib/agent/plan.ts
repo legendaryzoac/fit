@@ -10,6 +10,7 @@ import {
   weeklySetsByMuscle,
 } from '../progression'
 import type { Catalog } from './catalog'
+import { openTraining, READY_HOURS } from './open'
 import {
   applyTrim,
   generatedRoutine,
@@ -148,6 +149,35 @@ export function capToWeek(
   })
 }
 
+/**
+ * With no block to follow, a composed session is the whole plan, so it is
+ * held to the spacing rule too (PROGRESSION.md §2): a muscle trained less
+ * than 48 hours ago is named, not removed. The athlete may have asked for
+ * it; if not, the warning sends the coach back to take it out. Block days
+ * and templates never come through here.
+ */
+export function warnUnrested(
+  rows: PlannedExercise[],
+  where: string,
+  ctx: AgentContext,
+  adjustments: string[],
+): void {
+  const open = openTraining(ctx, ctx.openFocus ?? [])
+  if (!open) return
+  const named = new Set<string>()
+  for (const r of rows) {
+    const muscle = ctx.lookup(r.name)
+    if (!muscle || named.has(muscle)) continue
+    const m = open.muscles.find((x) => x.muscle === muscle)
+    if (m?.hoursSince == null || m.hoursSince >= READY_HOURS) continue
+    named.add(muscle)
+    const label = muscle[0].toUpperCase() + muscle.slice(1)
+    adjustments.push(
+      `${where}: ${label} was trained ${m.hoursSince} hours ago (${m.last?.title ?? 'last session'}), short of the ${READY_HOURS} hours of rest it needs.`,
+    )
+  }
+}
+
 function checkTrim(
   raw: unknown,
   session: PlannedExercise[],
@@ -271,6 +301,7 @@ export function checkDayPlan(
         MAX_CUSTOM_EXERCISES,
       )
       const exercises = capToWeek(rows, title, ctx, adjustments)
+      warnUnrested(exercises, title, ctx, adjustments)
       if (rows.length > 0 && exercises.length === 0) {
         errors.push(
           `${title}: every muscle it trains is already at its weekly maximum. Plan recovery, or other muscles.`,

@@ -23,7 +23,7 @@ const DAY = 24 * HOUR
 /** How far back a muscle's last session is looked for. */
 const LOOKBACK_DAYS = 28
 /** Rest a muscle needs between sessions before it is trained again. */
-const READY_HOURS = 48
+export const READY_HOURS = 48
 /** Exercises named per muscle: enough to say what was done, no more. */
 const MAX_EXERCISES = 3
 

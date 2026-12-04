@@ -1,4 +1,4 @@
-import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, useState } from 'react'
 import {
   exerciseCatalog,
   MUSCLE_GROUPS,
@@ -35,6 +35,7 @@ import { StatusPill } from './cadence/StatusPill'
 import { Stepper } from './cadence/Stepper'
 import { WeekStrip, type WeekDay } from './cadence/WeekStrip'
 import { IconCheck, IconX } from './shell/icons'
+import { Chip } from './shell/Chips'
 import { Segment } from './shell/Segment'
 import { confirm } from '../lib/confirm'
 import { Sheet } from './shell/Sheet'
@@ -57,32 +58,6 @@ function dayMeta(d: MesoDay): string {
   }
   const sets = d.exercises.reduce((n, e) => n + e.setCount, 0)
   return `${d.exercises.length} exercises · ${sets} sets`
-}
-
-/** A toggle chip, the Chips row's pill for a multi-select. */
-function Chip({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`pressable h-9 shrink-0 rounded-pill px-3.5 text-[14px] ${
-        selected
-          ? 'bg-brand-soft font-semibold text-brand-strong'
-          : 'bg-surface-2 font-medium text-ink-2'
-      }`}
-    >
-      {children}
-    </button>
-  )
 }
 
 /** Seven day circles; the chosen weekday is brand. */

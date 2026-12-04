@@ -53,6 +53,11 @@ function coachLine(e: ThreadEntry): string {
   if (card?.type === 'day-plan') return `Set today's plan: ${card.plan.headline}.`
   if (card?.type === 'block') return `Proposed a block: ${card.proposal.name}.`
   if (card?.type === 'note') return 'Noted.'
+  if (card?.type === 'focus') {
+    return card.muscles.length > 0
+      ? `Focus set: ${card.muscles.join(', ')}.`
+      : 'Focus cleared.'
+  }
   if (card?.type === 'checkin') return 'Logged the check-in.'
   return 'Done.'
 }
@@ -118,6 +123,10 @@ export async function runTurn(args: {
     addNote: (note) => {
       ctx.notes.push(note)
       args.effects.addNote(note)
+    },
+    setFocus: (muscles) => {
+      ctx.openFocus = muscles
+      args.effects.setFocus(muscles)
     },
   }
   const prep = prepare(ctx)

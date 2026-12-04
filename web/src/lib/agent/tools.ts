@@ -6,7 +6,7 @@
 import { epley } from '../analytics'
 import type { Checkin } from '../checkins'
 import { durationMinutes, localDay } from '../wellness'
-import { checkBlock } from './block'
+import { checkBlock, FOCUS_CHOICES, MAX_FOCUS } from './block'
 import { checkDayPlan } from './plan'
 import type { Prepared } from './snapshot'
 import type {
@@ -278,6 +278,42 @@ function remember(input: unknown, ctx: AgentContext, effects: AgentEffects): Too
   return ok({ status: 'saved' }, { card: { type: 'note', note } })
 }
 
+function setFocus(input: unknown, effects: AgentEffects): ToolOutcome {
+  const raw = isObject(input) && Array.isArray(input.muscles) ? input.muscles : null
+  if (!raw) return fail({ error: 'muscles must be a list; send [] to clear the focus.' })
+  const asked = raw
+    .filter((m): m is string => typeof m === 'string')
+    .map((m) => m.trim().toLowerCase())
+    .filter(Boolean)
+  const unknown = asked.filter((m) => !FOCUS_CHOICES.includes(m))
+  if (unknown.length > 0) {
+    return fail({
+      status: 'rejected',
+      errors: [`Not a focus muscle: ${unknown.join(', ')}.`],
+      valid: FOCUS_CHOICES,
+      fix: 'Use muscles from valid and call set_focus again.',
+    })
+  }
+  const muscles = [...new Set(asked)]
+  const adjustments: string[] = []
+  if (muscles.length > MAX_FOCUS) {
+    adjustments.push(
+      `At most ${MAX_FOCUS} focus muscles; kept ${muscles.slice(0, MAX_FOCUS).join(', ')}.`,
+    )
+    muscles.length = MAX_FOCUS
+  }
+  effects.setFocus(muscles)
+  return ok(
+    {
+      status: muscles.length > 0 ? 'saved' : 'cleared',
+      focus: muscles,
+      ...(adjustments.length > 0 && { engine_changes: adjustments }),
+    },
+    // A clamped list is not what was asked for: let the model say so
+    { card: { type: 'focus', muscles }, followUp: adjustments.length > 0 },
+  )
+}
+
 export function runTool(
   name: string,
   input: unknown,
@@ -302,6 +338,8 @@ export function runTool(
         return logCheckin(input, effects)
       case 'remember':
         return remember(input, ctx, effects)
+      case 'set_focus':
+        return setFocus(input, effects)
       default:
         return fail({ error: `unknown tool ${name}` })
     }
