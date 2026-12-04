@@ -39,6 +39,19 @@ deadlifts / lunges are being logged.
   meta-regression ≈ 8 direct; Krieger found diminishing returns past 6–8).
   The engine never grows a session past this — more volume means another
   training day, not a bigger day.
+- Spacing: **about 48 hours between sessions that train the same
+  muscle**, read as two calendar days and at least 40 hours, so the same
+  time every other day counts (a session that starts an hour earlier, or
+  a clock change, does not push it to a third day).
+  Muscle protein synthesis stays elevated for roughly 24–48 hours after a
+  hard bout (MacDougall 1995: about double baseline at 24 h, nearly back by
+  36 h), and force and performance after a hard, high-volume session
+  commonly take 48–72 hours to come back. Training a muscle about twice a
+  week beats once a week for growth (Schoenfeld, Ogborn & Krieger 2016),
+  and 48 hours is the spacing that fits two or three exposures into a
+  week without stacking one on an unrecovered muscle. A block's schedule
+  owns its own spacing; the rule is checked where nothing else decides it,
+  a session the coach composes with no block running (§8).
 
 ## 3. Feedback decision table
 
@@ -264,6 +277,12 @@ W_target = W_anchor × (1 + c)^(RIR_anchor − RIR_target)
 - Enes et al. 2024 (pubmed.ncbi.nlm.nih.gov/37796222, 39665246): set
   progressions dose-response; forced increases above adequate habitual
   volume gave no benefit
+- Schoenfeld, Ogborn, Krieger 2016 — training frequency meta-analysis
+  (Sports Med 46:1689–1697): training a muscle at least twice a week
+  grew it more than once a week
+- MacDougall et al. 1995 — time course of muscle protein synthesis after
+  heavy resistance exercise (Can J Appl Physiol 20:480–486): elevated
+  about 50% at 4 h and 109% at 24 h, close to baseline by 36 h
 - Bickel et al. 2011 (pubmed.ncbi.nlm.nih.gov/21131862): maintenance dose
   ≈ 1/9–1/3 of building volume
 - Nuckols, Stronger by Science — training volume synthesis
@@ -339,6 +358,17 @@ instructions. It is allowed to choose; it is not trusted to count. So:
   what was logged. A hold is refused in the deload week, where "repeat
   last time" would mean the block's hardest session instead of its
   lightest.
+- **Without a block, the coach composes on demand.** With no block
+  running, or one that has run its course, the coach sees each muscle's
+  last session, sets this week against a target (MEV, or the MAV range
+  for up to three focus muscles the athlete chose), room before MRV, and
+  whether it is ready: rested about 48 hours (two calendar days and at
+  least 40 hours, §2) with room left. It composes a session from ready
+  muscles, focus first. A composed session that includes a muscle that
+  has not had its rest is not refused, since the athlete may have asked
+  for it, but the card notes the muscle and the hours, and the coach is
+  sent back to reconsider. Nothing is changed by that note. The athlete's own templates are
+  never checked against it.
 - **The block editor is the source of truth afterwards.** A block the
   coach built is an ordinary block. Saving it ends the one that was
   running (completed if it reached its deload, abandoned otherwise), and

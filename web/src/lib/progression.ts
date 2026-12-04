@@ -14,6 +14,8 @@ import type { Workout, WorkoutFeedback } from './workouts'
 export interface VolumeLandmarks {
   mv: number
   mev: number
+  /** Bottom of the productive (MAV) range. */
+  mavLo: number
   mavHi: number
   mrv: number
 }
@@ -22,23 +24,23 @@ export interface VolumeLandmarks {
 // against Baz-Valle 2022 and per-session dose research, disagreements
 // resolved conservatively — e.g. biceps MRV 20 not 26, abs MAV 12).
 export const VOLUME_LANDMARKS: Record<string, VolumeLandmarks> = {
-  chest: { mv: 4, mev: 6, mavHi: 20, mrv: 22 },
-  back: { mv: 8, mev: 10, mavHi: 22, mrv: 25 },
-  shoulders: { mv: 4, mev: 8, mavHi: 20, mrv: 22 },
-  'rear delts': { mv: 0, mev: 6, mavHi: 16, mrv: 20 },
-  traps: { mv: 0, mev: 4, mavHi: 16, mrv: 20 },
-  biceps: { mv: 5, mev: 8, mavHi: 18, mrv: 20 },
-  triceps: { mv: 4, mev: 6, mavHi: 14, mrv: 18 },
-  quads: { mv: 6, mev: 8, mavHi: 18, mrv: 20 },
-  hamstrings: { mv: 4, mev: 6, mavHi: 16, mrv: 20 },
-  'posterior chain': { mv: 4, mev: 6, mavHi: 16, mrv: 20 },
-  glutes: { mv: 0, mev: 0, mavHi: 12, mrv: 16 },
-  calves: { mv: 6, mev: 8, mavHi: 16, mrv: 20 },
-  core: { mv: 0, mev: 0, mavHi: 12, mrv: 20 },
+  chest: { mv: 4, mev: 6, mavLo: 12, mavHi: 20, mrv: 22 },
+  back: { mv: 8, mev: 10, mavLo: 14, mavHi: 22, mrv: 25 },
+  shoulders: { mv: 4, mev: 8, mavLo: 12, mavHi: 20, mrv: 22 },
+  'rear delts': { mv: 0, mev: 6, mavLo: 10, mavHi: 16, mrv: 20 },
+  traps: { mv: 0, mev: 4, mavLo: 8, mavHi: 16, mrv: 20 },
+  biceps: { mv: 5, mev: 8, mavLo: 10, mavHi: 18, mrv: 20 },
+  triceps: { mv: 4, mev: 6, mavLo: 10, mavHi: 14, mrv: 18 },
+  quads: { mv: 6, mev: 8, mavLo: 12, mavHi: 18, mrv: 20 },
+  hamstrings: { mv: 4, mev: 6, mavLo: 10, mavHi: 16, mrv: 20 },
+  'posterior chain': { mv: 4, mev: 6, mavLo: 10, mavHi: 16, mrv: 20 },
+  glutes: { mv: 0, mev: 0, mavLo: 4, mavHi: 12, mrv: 16 },
+  calves: { mv: 6, mev: 8, mavLo: 12, mavHi: 16, mrv: 20 },
+  core: { mv: 0, mev: 0, mavLo: 4, mavHi: 12, mrv: 20 },
 }
 
 /** Muscles without research numbers (full body, other, customs). */
-const DEFAULT_LANDMARKS: VolumeLandmarks = { mv: 0, mev: 0, mavHi: 12, mrv: 16 }
+const DEFAULT_LANDMARKS: VolumeLandmarks = { mv: 0, mev: 0, mavLo: 4, mavHi: 12, mrv: 16 }
 
 /** Muscle tags that aren't hypertrophy targets — no coaching for these. */
 const EXCLUDED = new Set(['speed', 'power'])

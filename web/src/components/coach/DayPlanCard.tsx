@@ -166,6 +166,11 @@ export function DayPlanCard({
           Engine: {plan.adjustments.join(' ')}
         </p>
       )}
+      {plan.warnings && plan.warnings.length > 0 && (
+        <p className="mt-2 text-caption text-ink-3">
+          Note: {plan.warnings.join(' ')}
+        </p>
+      )}
     </div>
   )
 }

@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react'
 import { coachStatus } from '../../lib/agent/client'
-import { removeNote, useNotes } from '../../lib/agent/store'
+import { FOCUS_CHOICES, MAX_FOCUS } from '../../lib/agent/block'
+import { removeNote, setFocus, useFocus, useNotes } from '../../lib/agent/store'
 import type { Api } from '../../lib/api'
+import { Button } from '../cadence/Button'
 import { IconButton } from '../cadence/IconButton'
 import { StatusPill } from '../cadence/StatusPill'
+import { Chip } from '../shell/Chips'
 import { IconX } from '../shell/icons'
 
 /**
- * The coach, as a Settings section: which coach is answering, and the
- * facts it was asked to remember. Every note is the athlete's to remove;
- * a removed note stops shaping plans from the next message on.
+ * The coach, as a Settings section: which coach is answering, the facts it
+ * was asked to remember, and the muscles it puts first when no block is
+ * running. Every note is the athlete's to remove and the focus is theirs
+ * to change; either takes effect from the next message on.
  */
 export function CoachSettings({ api, demo }: { api: Api; demo: boolean }) {
   const notes = useNotes()
+  const focus = useFocus()
   const [status, setStatus] = useState<{ live: boolean; remaining?: number } | null>(
     null,
   )
@@ -76,6 +81,40 @@ export function CoachSettings({ api, demo }: { api: Api; demo: boolean }) {
           ))}
         </ul>
       )}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <span className="text-body font-medium text-ink">Focus muscles</span>
+            <p className="text-caption text-ink-3">
+              Up to {MAX_FOCUS}. Sessions without a block train these first.
+            </p>
+          </div>
+          {focus.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => setFocus([])}>
+              Clear
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {FOCUS_CHOICES.map((m) => (
+            <Chip
+              key={m}
+              selected={focus.includes(m)}
+              onClick={() =>
+                setFocus(
+                  focus.includes(m)
+                    ? focus.filter((x) => x !== m)
+                    : focus.length >= MAX_FOCUS
+                      ? focus // more focus is no focus
+                      : [...focus, m],
+                )
+              }
+            >
+              {m}
+            </Chip>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

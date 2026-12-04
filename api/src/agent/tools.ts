@@ -168,7 +168,7 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
           },
           custom_session: {
             description:
-              'A strength session you composed for today, or null. Only when nothing in state.options fits. It is placed by an item whose option_id is "custom"; without that item the call is rejected.',
+              'A strength session you composed for today, or null. With no block (state.open_training present) this is the default; while a block is running, only when nothing in state.options fits. It is placed by an item whose option_id is "custom"; without that item the call is rejected.',
             anyOf: [
               { type: 'null' },
               {
@@ -303,6 +303,23 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
           note: {
             type: 'string',
             description: 'The fact in one short sentence, written in third person.',
+          },
+        },
+      },
+    },
+    {
+      name: 'set_focus',
+      description:
+        'Set the muscles to prioritise when training without a block, so they appear as state.open_training.focus from now on and come first when you compose a session. Call it when the athlete says which muscles they want to bring up. It replaces the current focus; an empty list clears it. The athlete can also edit it in settings. A block keeps its own focus_muscles.',
+      input_schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['muscles'],
+        properties: {
+          muscles: {
+            type: 'array',
+            description: 'Up to 3 muscles, most important first. Empty to clear.',
+            items: { type: 'string', enum: FOCUS_MUSCLES },
           },
         },
       },

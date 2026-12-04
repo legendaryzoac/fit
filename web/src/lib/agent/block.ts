@@ -22,6 +22,9 @@ export const FOCUS_CHOICES: readonly string[] = MUSCLE_GROUPS.filter(
   (m) => m !== 'other' && m !== 'full body',
 )
 
+/** Focus muscles a block, or training without one, may have. */
+export const MAX_FOCUS = 3
+
 const MIN_WEEKS = 4
 const MAX_WEEKS = 6
 const MAX_DAYS = 7
@@ -128,9 +131,9 @@ export function checkBlock(
       if (m) adjustments.push(`"${m}" cannot be a focus; left out.`)
     } else if (!focus.includes(m)) focus.push(m)
   }
-  if (focus.length > 3) {
-    adjustments.push(`Focus kept to ${focus.slice(0, 3).join(', ')}.`)
-    focus.length = 3
+  if (focus.length > MAX_FOCUS) {
+    adjustments.push(`Focus kept to ${focus.slice(0, MAX_FOCUS).join(', ')}.`)
+    focus.length = MAX_FOCUS
   }
 
   const rawDays = Array.isArray(input.days) ? input.days : []

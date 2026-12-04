@@ -10,6 +10,7 @@ import {
   weeklySetsByMuscle,
 } from '../progression'
 import type { Catalog } from './catalog'
+import { openTraining, rested } from './open'
 import {
   applyTrim,
   generatedRoutine,
@@ -52,6 +53,8 @@ export interface DayPlanCheck {
   plan: DayPlan | null
   errors: string[]
   adjustments: string[]
+  /** Things that stand but should be looked at: nothing was changed. */
+  warnings: string[]
 }
 
 /** Exercise rows as written → catalog names, clamped sets, capped per muscle. */
@@ -148,6 +151,36 @@ export function capToWeek(
   })
 }
 
+/**
+ * With no block to follow, a composed session is the whole plan, so it is
+ * held to the spacing rule too (PROGRESSION.md §2): a muscle that has not
+ * had its rest (two calendar days and at least 40 hours) is named, not
+ * removed. The athlete may have asked for it; if not, the warning sends
+ * the coach back to take it out. Block days and templates never come
+ * through here.
+ */
+export function warnUnrested(
+  rows: PlannedExercise[],
+  where: string,
+  ctx: AgentContext,
+  warnings: string[],
+): void {
+  const open = openTraining(ctx, ctx.openFocus ?? [])
+  if (!open) return
+  const named = new Set<string>()
+  for (const r of rows) {
+    const muscle = ctx.lookup(r.name)
+    if (!muscle || named.has(muscle)) continue
+    const m = open.muscles.find((x) => x.muscle === muscle)
+    if (!m || rested(m.daysSince, m.hoursSince)) continue
+    named.add(muscle)
+    const label = muscle[0].toUpperCase() + muscle.slice(1)
+    warnings.push(
+      `${where}: ${label} was trained ${m.hoursSince} hours ago (${m.last?.title ?? 'last session'}) and has not had its 48 hours of rest.`,
+    )
+  }
+}
+
 function checkTrim(
   raw: unknown,
   session: PlannedExercise[],
@@ -228,8 +261,9 @@ export function checkDayPlan(
 ): DayPlanCheck {
   const errors: string[] = []
   const adjustments: string[] = []
+  const warnings: string[] = []
   if (!isObject(input)) {
-    return { plan: null, errors: ['The plan was not an object.'], adjustments }
+    return { plan: null, errors: ['The plan was not an object.'], adjustments, warnings }
   }
   const byId = new Map(options.map((o) => [o.id, o]))
   const rawItems = Array.isArray(input.items) ? input.items : []
@@ -271,6 +305,7 @@ export function checkDayPlan(
         MAX_CUSTOM_EXERCISES,
       )
       const exercises = capToWeek(rows, title, ctx, adjustments)
+      warnUnrested(exercises, title, ctx, warnings)
       if (rows.length > 0 && exercises.length === 0) {
         errors.push(
           `${title}: every muscle it trains is already at its weekly maximum. Plan recovery, or other muscles.`,
@@ -437,7 +472,7 @@ export function checkDayPlan(
     })
   }
 
-  if (errors.length > 0) return { plan: null, errors, adjustments }
+  if (errors.length > 0) return { plan: null, errors, adjustments, warnings }
 
   const headline =
     text(input.headline, 60) || main?.title || (items[0]?.title ?? 'Rest day')
@@ -447,8 +482,9 @@ export function checkDayPlan(
     rationale: text(input.rationale, 320),
     items,
     adjustments,
+    ...(warnings.length > 0 && { warnings }),
     source,
     createdAt: new Date(ctx.now).toISOString(),
   }
-  return { plan, errors, adjustments }
+  return { plan, errors, adjustments, warnings }
 }

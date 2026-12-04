@@ -95,6 +95,8 @@ export interface AgentContext {
   /** A block the coach proposed in this conversation that has not been
    * saved: shown to the model so "swap the rows" amends it, not reinvents it. */
   pendingBlock?: BlockProposal
+  /** Muscles to prioritise when training without a block. */
+  openFocus?: string[]
 }
 
 /** The only things a tool call may change without a tap from the athlete. */
@@ -102,6 +104,8 @@ export interface AgentEffects {
   saveCheckin: (patch: Partial<Checkin>) => void
   setDayPlan: (plan: DayPlan) => void
   addNote: (note: CoachNote) => void
+  /** Open-training focus muscles; an empty list clears them. */
+  setFocus: (muscles: string[]) => void
 }
 
 // ---- day plan ----
@@ -166,6 +170,9 @@ export interface DayPlan {
   items: DayPlanItem[]
   /** What the engine changed while checking it, in plain words. */
   adjustments: string[]
+  /** What it left as written but the athlete should know, e.g. a muscle
+   * that has not had its rest. */
+  warnings?: string[]
   source: CoachSource
   createdAt: string
 }
@@ -210,6 +217,7 @@ export type CoachCard =
     }
   | { type: 'choices'; options: string[] }
   | { type: 'note'; note: CoachNote }
+  | { type: 'focus'; muscles: string[] }
   | { type: 'checkin'; saved: Partial<Checkin> }
 
 export interface ThreadEntry {

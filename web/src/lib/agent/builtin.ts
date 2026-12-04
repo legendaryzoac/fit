@@ -5,10 +5,12 @@
 // engine checks and render as the same cards.
 //
 // It is deliberately narrow: plan today (and reshape it for time, fatigue,
-// pain or a different session), build a block from a short interview, look
-// up a lift, log a check-in, remember a fact. Anything else gets a short
-// list of what it can do.
+// pain or a different session), compose a session when no block is
+// running, build a block from a short interview, look up a lift, log a
+// check-in, remember a fact or a focus. Anything else gets a short list of
+// what it can do.
 
+import { landmarksFor, SESSION_SET_CAP } from '../progression'
 import type {
   AgentReply,
   AssistantBlock,
@@ -51,8 +53,28 @@ interface State {
     trained?: Array<{ title: string; kind: string }>
   }
   options?: StateOption[]
+  open_training?: OpenState
   recent?: Array<{ title: string; kind: string }>
+  lifts?: Array<{ name: string }>
   catalog?: Record<string, string[]>
+}
+
+/** state.open_training, as openTrainingState writes it. */
+interface OpenState {
+  focus?: string[]
+  last_session: { weekday: string; title: string; days_ago: number } | null
+  muscles: Array<{
+    muscle: string
+    focus?: boolean
+    ready: boolean
+    days_since: number | null
+    week_sets: number
+    /** A number, or "min-max" for a focus muscle. */
+    target: number | string
+    room: number
+    last?: { title?: string; exercises: string[] }
+  }>
+  not_trained_in_4_weeks?: string[]
 }
 
 const blocksOf = (m: WireMessage): Array<UserBlock | AssistantBlock> =>
@@ -123,11 +145,20 @@ const NO_TRIM = {
 
 interface Mods {
   minutes?: number
-  /** The athlete said they are run down. */
+  /** The athlete said they are run down or sore. */
   gentle?: boolean
+  /** Which of the two, for the reason given. */
+  gentleWhy?: 'run down' | 'sore'
   /** Muscles to leave out today (pain). */
   avoid?: string[]
   avoidPart?: string
+  /** Muscles they said are sore: left out of a composed session. */
+  sore?: string[]
+  soreWord?: string
+  /** Muscles asked for today ("legs today"): first in a composed
+   * session, whether rested or not. Never saved as a focus. */
+  today?: string[]
+  todayWords?: string[]
   optionId?: string
   rest?: boolean
   trainAnyway?: boolean
@@ -139,7 +170,7 @@ const PART_MUSCLES: Record<string, string[]> = {
   wrist: ['biceps', 'triceps'],
   knee: ['quads'],
   hip: ['glutes', 'quads'],
-  back: ['posterior chain', 'hamstrings'],
+  back: ['back', 'posterior chain', 'hamstrings'],
   hamstring: ['hamstrings', 'posterior chain'],
   quad: ['quads'],
   ankle: ['calves'],
@@ -157,6 +188,9 @@ const LOW_ENERGY = /\b(tired|exhausted|wrecked|run[- ]?down|low energy|drained|h
 const TIRED =
   /\b(tired|beat[- ]?up|fried|exhausted|wrecked|run[- ]?down|rough night|no sleep|did ?n[o']?t sleep|slept (badly|poorly|terribly|like)|stressed|hungover|low energy|drained|not feeling (it|great|good)|go easy|take it easy)\b/
 const SORE = /\b(sore|fried|beat[- ]?up|achy|stiff|doms)\b/
+/** The part of TIRED that is about the whole athlete, not a sore muscle. */
+const RUN_DOWN =
+  /\b(tired|exhausted|wrecked|run[- ]?down|rough night|no sleep|did ?n[o']?t sleep|slept (badly|poorly|terribly|like)|stressed|hungover|low energy|drained|not feeling (it|great|good)|go easy|take it easy)\b/
 const GREAT =
   /\b(feel(ing)? (great|good|strong|fresh|amazing)|slept (well|great)|fully recovered|let'?s go|ready to go)\b/
 const PAIN = /\b(hurts?|hurting|pain|painful|tweak(ed)?|injur(y|ed)|pinch(ing|ed)?|flar(e|ed|ing))\b/
@@ -238,7 +272,37 @@ function readMods(t: string, state: State): Mods {
   const mods: Mods = {}
   const minutes = readMinutes(t)
   if (minutes) mods.minutes = minutes
-  if (hit(TIRED, t) || hit(SORE, t)) mods.gentle = true
+  if (hit(TIRED, t) || hit(SORE, t)) {
+    mods.gentle = true
+    mods.gentleWhy = hit(RUN_DOWN, t) ? 'run down' : 'sore'
+  }
+  if (hit(SORE, t) && !hit(PAIN, t)) {
+    // "Legs are fried", "knee is sore": a composed session leaves them out
+    // today. Only the clause that says sore, so "my knee is sore, I want
+    // to focus on upper body" rests the knee, not the upper body.
+    const muscles: string[] = []
+    const words: string[] = []
+    for (const clause of t.split(/[,.;!?]|\bbut\b/)) {
+      if (!hit(SORE, clause)) continue
+      const named = musclesNamed(clause, true)
+      words.push(...named.words)
+      muscles.push(...named.muscles)
+      for (const [part, ms] of Object.entries(PART_MUSCLES)) {
+        if (!new RegExp(`\\b${part}s?\\b`).test(clause)) continue
+        words.push(part)
+        muscles.push(...ms)
+      }
+    }
+    if (muscles.length > 0) {
+      mods.sore = [...new Set(muscles)]
+      mods.soreWord = listOf([...new Set(words)])
+    }
+  }
+  const asked = todayMuscles(t)
+  if (asked.muscles.length > 0) {
+    mods.today = asked.muscles
+    mods.todayWords = asked.words
+  }
   if (hit(PAIN, t)) {
     const part = Object.keys(PART_MUSCLES).find((p) => new RegExp(`\\b${p}s?\\b`).test(t))
     if (part) {
@@ -275,7 +339,12 @@ function readinessLine(state: State): string | null {
   return parts.length ? parts.join(', ') : null
 }
 
-function planDay(state: State, mods: Mods): AgentReply {
+function planDay(
+  state: State,
+  mods: Mods,
+  /** Focus set in this same message, before state could show it. */
+  focusNow?: string[],
+): AgentReply {
   const options = state.options ?? []
   const flags = state.readiness?.flags ?? []
   const block = state.block
@@ -359,15 +428,10 @@ function planDay(state: State, mods: Mods): AgentReply {
         call('offer_choices', { options: ['Train anyway', 'Keep it a rest day'] }),
       )
     }
-  } else {
-    // No block: the strength template that was not the last thing trained
-    const templates = options.filter((o) => o.kind === 'strength template')
-    const lastTitle = (state.recent ?? []).find((r) => r.kind === 'strength')?.title
-    const pick = templates.find((o) => o.title !== lastTitle) ?? templates[0]
-    if (pick) {
-      sessions = [pick]
-      why = `No block is running, so this is ${pick.title}${lastTitle && lastTitle !== pick.title ? `, since ${lastTitle} was last` : ''}.`
-    }
+  } else if (state.open_training) {
+    // No block: compose from what is rested. A template runs only when
+    // the athlete names it, which mods.optionId caught above.
+    return openSession(state, state.open_training, mods, evening, focusNow)
   }
 
   const gentle = mods.gentle || flags.includes('readiness_low')
@@ -390,7 +454,7 @@ function planDay(state: State, mods: Mods): AgentReply {
     const sets = gentle ? rows.map((r) => ({ ...r, sets: Math.max(1, r.sets - 1) })) : rows
     const short = mods.minutes ? sets.slice(0, Math.max(2, Math.floor((mods.minutes - 5) / 9))) : sets
     return reply(
-      say('No block and no templates yet, so here is a plain full-body session. Say the word and I will build you a block.'),
+      say('Nothing is programmed, so here is a plain full-body session. Say the word and I will build you a block.'),
       call('set_day_plan', {
         headline: mods.minutes ? `Full body, ${mods.minutes} min` : 'Full body',
         rationale: `Nothing is programmed, so this covers the big patterns once.${gentle && readiness ? ` Kept light: ${readiness}.` : ''}`,
@@ -431,7 +495,7 @@ function planDay(state: State, mods: Mods): AgentReply {
       // What they just said outranks the numbers in state, which were
       // read before this message's check-in was logged
       reasons.push(
-        `${mods.gentle ? 'You said you are run down' : `Readiness is low${readiness ? ` (${readiness})` : ''}`}, so one set comes off each lift and loads hold.`,
+        `${mods.gentle ? `You said you are ${mods.gentleWhy ?? 'run down'}` : `Readiness is low${readiness ? ` (${readiness})` : ''}`}, so one set comes off each lift and loads hold.`,
       )
     } else if (gentle) {
       reasons.push('It is the deload week, which is already the easy version.')
@@ -494,6 +558,222 @@ function planDay(state: State, mods: Mods): AgentReply {
   )
 }
 
+// ---- training without a block ----
+
+/** Muscles a session is built around; the rest follow them. */
+const PRIMARY = ['quads', 'hamstrings', 'back', 'chest', 'shoulders', 'glutes']
+
+/** What to train a muscle with when nothing for it has been logged. */
+const DEFAULT_LIFT: Record<string, string> = {
+  quads: 'Back squat',
+  hamstrings: 'Romanian deadlift',
+  'posterior chain': 'Deadlift',
+  back: 'Barbell row',
+  chest: 'Bench press',
+  shoulders: 'Overhead press',
+  glutes: 'Hip thrust',
+  'rear delts': 'Rear delt fly',
+  traps: 'Shrug',
+  biceps: 'Dumbbell curl',
+  triceps: 'Triceps pushdown',
+  calves: 'Calf raise',
+  core: 'Hanging leg raise',
+}
+
+const MAX_OPEN_MUSCLES = 4
+const WEEKDAY_NAME: Record<string, string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+}
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+
+/** "a", "a and b", "a, b and c". */
+const listOf = (xs: string[]) =>
+  xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
+
+function whenWas(days: number, weekday: string): string {
+  if (days === 0) return 'earlier today'
+  if (days === 1) return 'yesterday'
+  return days < 7 ? WEEKDAY_NAME[weekday] ?? `${days} days ago` : `${days} days ago`
+}
+
+/** The exercise to train a muscle with: the one last logged for it, then a
+ * main lift on it, then the catalog's usual pick. */
+function liftFor(muscle: string, last: string[] | undefined, state: State): string | undefined {
+  const known = state.catalog?.[muscle] ?? []
+  const logged = (last ?? []).find((n) => known.includes(n))
+  if (logged) return logged
+  const lift = (state.lifts ?? []).find((l) => known.includes(l.name))
+  if (lift) return lift.name
+  const usual = DEFAULT_LIFT[muscle]
+  return usual && known.includes(usual) ? usual : known[0]
+}
+
+/**
+ * A session composed from what is rested, the way the prompt asks the
+ * model to: focus muscles first, then the furthest below their weekly
+ * target, big muscles ahead of small ones. One lift each, 2 to 4 sets,
+ * never past the room left this week or the per-session cap.
+ */
+function openSession(
+  state: State,
+  open: OpenState,
+  mods: Mods,
+  evening: Array<Record<string, unknown>>,
+  focusNow?: string[],
+): AgentReply {
+  const focus = focusNow ?? open.focus ?? []
+  const gentle = mods.gentle || (state.readiness?.flags ?? []).includes('readiness_low')
+  const readiness = readinessLine(state)
+  const today = mods.today ?? []
+  // What is still recovering, not what is full for the week: at most three
+  const resting = open.muscles
+    .filter((m) => !m.ready && m.room > 0 && !today.includes(m.muscle))
+    .map((m) => m.muscle)
+    .slice(0, 3)
+  const last = open.last_session
+  const lastLine =
+    (last
+      ? `${last.title} was ${whenWas(last.days_ago, last.weekday)}.`
+      : 'Nothing logged in the last four weeks, so this starts with what is furthest below its weekly minimum.') +
+    (resting.length
+      ? ` ${cap(listOf(resting))} ${resting.length > 1 ? 'are' : 'is'} still resting.`
+      : '')
+
+  const candidates = [
+    ...open.muscles
+      // Asked for today counts even before its rest is up: the engine
+      // will name it on the card
+      .filter((m) => m.ready || (today.includes(m.muscle) && m.room > 0))
+      .map((m) => ({
+        muscle: m.muscle,
+        gap: Number(String(m.target).split('-')[0]) - m.week_sets,
+        days: m.days_since,
+        room: m.room,
+        last: m.last?.exercises,
+      })),
+    ...(open.not_trained_in_4_weeks ?? []).map((muscle) => ({
+      muscle,
+      gap: landmarksFor(muscle).mev,
+      days: null,
+      room: landmarksFor(muscle).mrv,
+      last: undefined,
+    })),
+  ]
+    .filter(
+      (c) =>
+        c.room > 0 &&
+        !mods.avoid?.includes(c.muscle) &&
+        (today.includes(c.muscle) || !mods.sore?.includes(c.muscle)),
+    )
+    // What was asked for today, and only that when it is enough for a session
+    .filter((c, _, all) => {
+      const asked = all.filter((x) => today.includes(x.muscle))
+      return asked.length < 2 || today.includes(c.muscle)
+    })
+    .sort(
+      (a, b) =>
+        Number(today.includes(b.muscle)) - Number(today.includes(a.muscle)) ||
+        Number(focus.includes(b.muscle)) - Number(focus.includes(a.muscle)) ||
+        Number(PRIMARY.includes(b.muscle)) - Number(PRIMARY.includes(a.muscle)) ||
+        b.gap - a.gap ||
+        (b.days ?? Infinity) - (a.days ?? Infinity),
+    )
+
+  if (candidates.length === 0) {
+    const mobility = ['routine:hips', 'routine:tspine', 'routine:hamstrings'].find((id) =>
+      has(state, id),
+    )
+    return reply(
+      say(`Rest today. ${lastLine} Nothing has had its 48 hours and room left this week.`),
+      call('set_day_plan', {
+        headline: mobility ? 'Rest day, mobility' : 'Rest day',
+        rationale: `${lastLine} Every muscle with room left this week was trained inside 48 hours.`,
+        items: [
+          ...(mobility ? [{ option_id: mobility, note: 'Easy range of motion', trim: NO_TRIM }] : []),
+          ...evening,
+        ],
+        custom_session: null,
+      }),
+    )
+  }
+
+  // About three minutes a set plus five to get going
+  const budget = mods.minutes ? Math.max(4, Math.floor((mods.minutes - 5) / 3)) : Infinity
+  const rows: Array<{ muscle: string; name: string; sets: number }> = []
+  let used = 0
+  for (const c of candidates) {
+    if (rows.length >= MAX_OPEN_MUSCLES) break
+    const name = liftFor(c.muscle, c.last, state)
+    if (!name) continue
+    const want = (gentle ? 2 : 3) + (focus.includes(c.muscle) && !gentle ? 1 : 0)
+    let sets = Math.min(want, c.room, SESSION_SET_CAP)
+    if (used + sets > budget) {
+      if (rows.length >= 2) break
+      // Two lifts is the floor; the second takes what the clock leaves
+      sets = Math.max(1, Math.min(sets, budget - used))
+    }
+    rows.push({ muscle: c.muscle, name, sets })
+    used += sets
+  }
+  // Compounds first, isolations after
+  rows.sort(
+    (a, b) =>
+      Number(PRIMARY.includes(b.muscle)) - Number(PRIMARY.includes(a.muscle)),
+  )
+
+  const trained = rows.map((r) => r.muscle)
+  const title = cap(listOf(trained))
+  const reasons = [lastLine]
+  if (mods.todayWords) {
+    const early = open.muscles
+      .filter((m) => !m.ready && m.room > 0 && trained.includes(m.muscle))
+      .map((m) => m.muscle)
+    reasons.push(
+      `You asked for ${listOf(mods.todayWords)}.${early.length ? ` ${cap(listOf(early))} ${early.length > 1 ? 'have' : 'has'} not had 48 hours yet.` : ''}`,
+    )
+  }
+  if (mods.sore && mods.soreWord) {
+    const left = mods.sore.filter((m) => !trained.includes(m))
+    if (left.length) reasons.push(`Nothing for the sore ${mods.soreWord} today.`)
+  }
+  const firsts = trained.filter((m) => focus.includes(m))
+  if (firsts.length) reasons.push(`${cap(listOf(firsts))} first: ${firsts.length > 1 ? 'they are' : 'it is'} your focus.`)
+  if (mods.avoid) reasons.push(`Nothing for the ${mods.avoidPart}. If it is sharp or it lingers, get it looked at.`)
+  if (gentle) {
+    reasons.push(
+      mods.gentle
+        ? `You said you are ${mods.gentleWhy ?? 'run down'}, so two sets each.`
+        : `Readiness is low${readiness ? ` (${readiness})` : ''}, so two sets each.`,
+    )
+  } else if (readiness) {
+    reasons.push(`Readiness: ${readiness}.`)
+  }
+  return reply(
+    say(`${title} today. ${lastLine}`),
+    call('set_day_plan', {
+      headline: mods.minutes ? `${title}, ${mods.minutes} min` : title,
+      rationale: reasons.join(' '),
+      items: [
+        { option_id: 'warmup', note: '', trim: NO_TRIM },
+        { option_id: 'custom', note: '', trim: NO_TRIM },
+        { option_id: 'cooldown', note: '', trim: NO_TRIM },
+        ...evening,
+      ],
+      custom_session: {
+        title,
+        exercises: rows.map(({ name, sets }) => ({ name, sets })),
+      },
+    }),
+  )
+}
+
 // ---- building a block ----
 
 const Q_DAYS = 'How many days a week can you train?'
@@ -529,18 +809,79 @@ const SPLITS: Record<number, { name: string; days: ReturnType<typeof day>[] }> =
   6: { name: 'Push pull legs', days: [PUSH_A, PULL_A, LEGS_A, PUSH_B, PULL_B, LEGS_B] },
 }
 
-const FOCUS_WORDS: Array<[RegExp, string[]]> = [
-  [/\b(balanced|everything|general|overall|no focus|nothing in particular)\b/, []],
-  [/\b(chest|pecs?)\b/, ['chest']],
-  [/\b(back|lats?)\b/, ['back']],
-  [/\b(legs?|lower body)\b/, ['quads', 'hamstrings']],
-  [/\bquads?\b/, ['quads']],
-  [/\bglutes?\b/, ['glutes']],
-  [/\b(shoulders?|delts?)\b/, ['shoulders']],
-  [/\barms?\b/, ['biceps', 'triceps']],
-  [/\bbiceps?\b/, ['biceps']],
-  [/\btriceps?\b/, ['triceps']],
+/** Words for muscles: what a focus means, and what a session for that
+ * word trains (legs today is more than two muscles). */
+const MUSCLE_WORDS: Array<{ re: string; focus: string[]; session?: string[] }> = [
+  { re: 'chest|pecs?', focus: ['chest'] },
+  { re: 'back|lats?', focus: ['back'] },
+  {
+    re: 'legs?|lower body',
+    focus: ['quads', 'hamstrings'],
+    session: ['quads', 'hamstrings', 'glutes', 'calves'],
+  },
+  { re: 'upper body', focus: ['chest', 'back', 'shoulders'] },
+  { re: 'quads?', focus: ['quads'] },
+  { re: 'glutes?', focus: ['glutes'] },
+  { re: 'shoulders?|delts?', focus: ['shoulders'] },
+  { re: 'arms?', focus: ['biceps', 'triceps'] },
+  { re: 'biceps?', focus: ['biceps'] },
+  { re: 'triceps?', focus: ['triceps'] },
+  { re: 'hamstrings?', focus: ['hamstrings'] },
+  { re: 'calf|calves', focus: ['calves'] },
+  { re: 'core|abs', focus: ['core'] },
 ]
+const MUSCLE = MUSCLE_WORDS.map((w) => w.re).join('|')
+/** A muscle word that is not the start of a lift's name ("back squat"). */
+const MUSCLE_WORD = `(?:${MUSCLE})(?!\\s+(?:squats?|extensions?|raises?|press(?:es)?|curls?|rows?|fl(?:y|ies)|thrusts?|pulldowns?)\\b)`
+
+const BALANCED = /\b(balanced|everything|general|overall|no focus|nothing in particular)\b/
+const FOCUS_WORDS: Array<[RegExp, string[]]> = [
+  [BALANCED, []],
+  ...MUSCLE_WORDS.map((w): [RegExp, string[]] => [new RegExp(`\\b(${w.re})\\b`), w.focus]),
+]
+
+/** The muscles a stretch of text names, in the order the words list them. */
+function musclesNamed(
+  t: string,
+  session = false,
+): { muscles: string[]; words: string[] } {
+  const muscles: string[] = []
+  const words: string[] = []
+  for (const w of MUSCLE_WORDS) {
+    const m = t.match(new RegExp(`\\b(${w.re})\\b`))
+    if (!m) continue
+    words.push(m[1])
+    for (const x of session ? (w.session ?? w.focus) : w.focus) {
+      if (!muscles.includes(x)) muscles.push(x)
+    }
+  }
+  return { muscles, words }
+}
+
+/** "Legs today", "do back", "chest day": a session asked for by muscle. */
+function todayMuscles(t: string): { muscles: string[]; words: string[] } {
+  const spans: string[] = []
+  const patterns = [
+    `\\b(?:do|doing|train|training|hit|work(?:ing)?(?: on)?)\\s+(?:my\\s+|the\\s+|some\\s+)?(${MUSCLE_WORD}(?:\\s*(?:,|and|&|\\+)\\s*(?:${MUSCLE_WORD}))*)`,
+    `\\b(${MUSCLE_WORD})\\s+(?:day|session|workout|today|tonight)\\b`,
+  ]
+  for (const src of patterns) {
+    for (const m of t.matchAll(new RegExp(src, 'g'))) {
+      if (/(\bnot|\bno|\bnever|n't)\s+(\w+\s+)?$/.test(t.slice(0, m.index))) continue
+      spans.push(m[1])
+    }
+  }
+  return musclesNamed(spans.join(' '), true)
+}
+
+/** Says the muscles should come first from now on, not just today: "focus
+ * on legs today" is about today, "bigger arms" never is. */
+const STANDING =
+  /\b(from now on|going forward|for the next|for a while|long[- ]term|prioriti[sz]|bring up|bigger|grow|build)/
+const FOCUS_SPAN = new RegExp(
+  `\\b(?:focus(?:ing)? on|prioriti[sz](?:e|ing)|emphasi[sz](?:e|ing)|bring(?:ing)? up|bigger|grow(?:ing)?|build(?:ing)?(?: up)?)\\s+(?:(?:my|the|on|some)\\s+)?(${MUSCLE_WORD}(?:\\s*(?:,|and|&|\\+)\\s*(?:my\\s+|the\\s+)?(?:${MUSCLE_WORD}))*)`,
+  'g',
+)
 
 const BLOCK_INTENT =
   /\b(block|program|programme|mesocycle)\b|\b(build|make|write|design|create|new)\b.*\b(plan|routine|split)\b|\btraining plan\b/
@@ -550,6 +891,28 @@ const wantsBlock = (t: string) => BLOCK_INTENT.test(t) && !ABOUT_THE_DAY.test(t)
 /** In the opening request a muscle is a focus only when it is asked for as
  * one: "get back into lifting" is not a back block. */
 const FOCUS_CUE = /\b(focus|prioriti[sz]|emphasi[sz]|bigger|grow|bring up|build (up )?my)/
+/**
+ * Muscles the athlete asked to prioritise from now on: [] for "no focus",
+ * undefined when the message sets none. The muscle has to follow the cue
+ * ("focus on arms", "bring up my chest"): "get back into lifting and
+ * build my strength" names no muscle, "I can't focus today" is about the
+ * athlete, and "focus on legs today" is a request for today's session.
+ */
+function focusFrom(t: string): string[] | undefined {
+  if (PAIN.test(t)) return undefined
+  if (/\b(can'?t|cannot|could ?n'?t|unable to|hard to|trouble)\s+(\w+\s+)?focus/.test(t)) {
+    return undefined
+  }
+  const spans = [...t.matchAll(FOCUS_SPAN)].map((m) => m[1])
+  if (spans.length === 0) {
+    return /\b(no (particular )?focus|clear (the |my )?focus|(keep it|stay|train) balanced|nothing in particular)\b/.test(t)
+      ? []
+      : undefined
+  }
+  if (TODAYISH.test(t) && !STANDING.test(t)) return undefined
+  return musclesNamed(spans.join(' ')).muscles.slice(0, 3)
+}
+
 const LEAVES_INTERVIEW =
   /\b(never ?mind|cancel|forget it|stop|not now|no thanks)\b|^\s*(thanks|thank you|cheers|ok|okay)[.! ]*$/
 
@@ -769,6 +1132,12 @@ function afterTools(messages: WireMessage[], state: State): AgentReply {
     }
     if (name === 'set_day_plan' && Array.isArray(body.engine_changes)) {
       return reply(say(`Set. The engine made one change: ${String(body.engine_changes[0])}`))
+    }    if (name === 'set_day_plan' && Array.isArray(body.warnings)) {
+      return reply(say(`Set. One thing to know: ${String(body.warnings[0])}`))
+    }
+    // The focus is saved and said; with no plan alongside, nothing is left
+    if (name === 'set_focus' && !calls.some((c) => c.name === 'set_day_plan')) {
+      return reply()
     }
     if (name === 'propose_block') {
       const notes = [
@@ -803,6 +1172,31 @@ export function builtinReply(messages: WireMessage[]): AgentReply {
   const lift = mentionedLift(t, state)
   if (lift && ASKS_HISTORY.test(t)) {
     return reply(call('get_exercise_history', { exercise: lift, sessions: 5 }))
+  }
+
+  // With no block, a stated priority is the focus composed sessions
+  // follow. In a block the focus belongs to the block.
+  const focus = state.open_training ? focusFrom(t) : undefined
+  if (focus) {
+    const setIt = call('set_focus', { muscles: focus })
+    const line = focus.length
+      ? `${cap(listOf(focus))} first from now on.`
+      : 'No focus: everything gets its share.'
+    // How they feel goes on the record too, and a check-in means today
+    const checkin = checkinFrom(t)
+    if (checkin || /\b(today|session|workout|train|lift|gym|what should i)\b/.test(t)) {
+      const planned = planDay(state, readMods(t, state), focus)
+      return {
+        ...planned,
+        content: [
+          say(line),
+          setIt,
+          ...(checkin ? [call('log_checkin', checkin)] : []),
+          ...planned.content,
+        ],
+      }
+    }
+    return reply(say(`${line} You can change it in settings.`), setIt)
   }
 
   // An explicit "remember ..." always wins. Otherwise a statement is only
