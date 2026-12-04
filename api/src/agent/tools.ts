@@ -168,7 +168,7 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
           },
           custom_session: {
             description:
-              'A strength session you composed for today, or null. Only when nothing in state.options fits. It is placed by an item whose option_id is "custom"; without that item the call is rejected.',
+              'A strength session you composed for today, or null. With no block (state.open_training present) this is the default; while a block is running, only when nothing in state.options fits. It is placed by an item whose option_id is "custom"; without that item the call is rejected.',
             anyOf: [
               { type: 'null' },
               {

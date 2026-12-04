@@ -95,6 +95,8 @@ export interface AgentContext {
   /** A block the coach proposed in this conversation that has not been
    * saved: shown to the model so "swap the rows" amends it, not reinvents it. */
   pendingBlock?: BlockProposal
+  /** Muscles to prioritise when training without a block. */
+  openFocus?: string[]
 }
 
 /** The only things a tool call may change without a tap from the athlete. */
