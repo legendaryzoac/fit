@@ -158,10 +158,12 @@ function setDayPlan(
   }
   effects.setDayPlan(check.plan)
   const adjusted = check.adjustments.length > 0
+  const warned = check.warnings.length > 0
   return ok(
     {
-      status: adjusted ? 'saved_with_changes' : 'saved',
+      status: adjusted ? 'saved_with_changes' : warned ? 'saved_with_warnings' : 'saved',
       ...(adjusted && { engine_changes: check.adjustments }),
+      ...(warned && { warnings: check.warnings }),
       items: check.plan.items.map((i) => ({
         title: i.title,
         ...(i.minutes != null && { min: i.minutes }),
@@ -171,8 +173,9 @@ function setDayPlan(
           }),
       })),
     },
-    // The engine changed something: let the model see it and say so
-    { card: { type: 'day-plan', plan: check.plan }, followUp: adjusted },
+    // The engine changed or flagged something: let the model see it and
+    // either fix the plan or say why it stands
+    { card: { type: 'day-plan', plan: check.plan }, followUp: adjusted || warned },
   )
 }
 
@@ -309,8 +312,9 @@ function setFocus(input: unknown, effects: AgentEffects): ToolOutcome {
       focus: muscles,
       ...(adjustments.length > 0 && { engine_changes: adjustments }),
     },
-    // A clamped list is not what was asked for: let the model say so
-    { card: { type: 'focus', muscles }, followUp: adjustments.length > 0 },
+    // Like a check-in, an input to today's plan: keep going unless a plan
+    // came with it (turn.ts decides)
+    { card: { type: 'focus', muscles }, followUp: true },
   )
 }
 

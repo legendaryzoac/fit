@@ -35,8 +35,8 @@ today?"* — then works out the answer with you. The coach can:
 - reshape that plan when you are short on time, run down, or working around
   an injury;
 - train you without a block: ask for a workout on whatever day suits you and
-  it composes one from the muscles that are rested (48 hours since they were
-  last trained) and short of their week, your focus muscles first;
+  it composes one from the muscles that are rested (about 48 hours since
+  they were last trained) and short of their week, your focus muscles first;
 - build multi-week training blocks by talking them through.
 
 It runs on the cheapest current Claude model. What makes it trustworthy is
@@ -112,7 +112,8 @@ card. Nothing starts, and no block is saved, without a tap from you.
 
 **Training without a block.** Without a block the snapshot carries, per muscle,
 when it was last trained and with what, its sets this week against a target,
-the room left before the weekly maximum, and whether it has had its 48 hours.
+the room left before the weekly maximum, and whether it has had its rest
+(two calendar days and at least 40 hours).
 The coach composes a session from that by default and uses a template only
 when you name one. Tell it which muscles to bring up (three at most) and it
 keeps them with `set_focus`; you can change them under Settings, Coach. If a

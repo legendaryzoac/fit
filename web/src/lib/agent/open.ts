@@ -3,7 +3,10 @@
 // needs the one thing a block would otherwise have decided: where each
 // muscle stands. This is that digest, per muscle: when it was last
 // trained and with what, its sets this week against a weekly target, the
-// room left before MRV, and whether it has had the 48 hours it needs.
+// room left before MRV, and whether it has had the rest it needs: about
+// 48 hours, read as two calendar days and at least 40 hours, so the same
+// time every other day counts (a 47-hour gap, or a clock change, does not
+// make a muscle wait a third day).
 //
 // A skipped day needs nothing here. Everything counts from what was
 // logged, so a day with no session simply makes the next one more rested.
@@ -22,10 +25,23 @@ const DAY = 24 * HOUR
 
 /** How far back a muscle's last session is looked for. */
 const LOOKBACK_DAYS = 28
-/** Rest a muscle needs between sessions before it is trained again. */
-export const READY_HOURS = 48
+/** Rest a muscle needs between sessions before it is trained again:
+ * this many local calendar days... */
+export const REST_DAYS = 2
+/** ...and at least this many hours, so late one night and early two
+ * mornings later is still too soon. */
+export const REST_MIN_HOURS = 40
 /** Exercises named per muscle: enough to say what was done, no more. */
 const MAX_EXERCISES = 3
+/** Of those, how many the model is shown; it rides on every request. */
+const STATE_EXERCISES = 2
+
+/** True when a muscle last trained this long ago has had its rest. Never
+ * trained (both null) counts as rested. */
+export function rested(daysSince: number | null, hoursSince: number | null): boolean {
+  if (daysSince == null || hoursSince == null) return true
+  return daysSince >= REST_DAYS && hoursSince >= REST_MIN_HOURS
+}
 
 /** Tags with no landmarks of their own: not hypertrophy targets. */
 const UNTRACKED = new Set(['speed', 'power', 'full body', 'other'])
@@ -147,10 +163,11 @@ export function openTraining(
     const weekSets = weekly[muscle] ?? 0
     const room = Math.max(0, marks.mrv - weekSets)
     const hoursSince = l ? Math.max(0, Math.round((ctx.now - l.start) / HOUR)) : null
+    const daysSince = l ? calendarDays(l.start, ctx.now) : null
     return {
       muscle,
       focus: isFocus,
-      daysSince: l ? calendarDays(l.start, ctx.now) : null,
+      daysSince,
       hoursSince,
       last: l
         ? {
@@ -165,7 +182,7 @@ export function openTraining(
         ? { min: marks.mavLo, max: marks.mavHi }
         : { min: marks.mev, max: marks.mev },
       room,
-      ready: room > 0 && (hoursSince == null || hoursSince >= READY_HOURS),
+      ready: room > 0 && rested(daysSince, hoursSince),
     }
   })
   muscles.sort((a, b) => Number(b.ready) - Number(a.ready) || byPriority(a, b))
@@ -204,11 +221,11 @@ export function openTrainingState(open: OpenTraining): Record<string, unknown> {
       target: m.target.min === m.target.max ? m.target.min : `${m.target.min}-${m.target.max}`,
       room: m.room,
       ...(m.last && {
-        // days_since already dates it; the weekday is what a rationale cites
+        // days_since already dates it, and last_session carries the weekday
+        // a rationale cites; the title only when it was another session
         last: {
-          weekday: m.last.weekday,
-          title: m.last.title,
-          exercises: m.last.exercises,
+          ...(m.last.title !== open.lastSession?.title && { title: m.last.title }),
+          exercises: m.last.exercises.slice(0, STATE_EXERCISES),
         },
       }),
     })),

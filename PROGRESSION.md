@@ -39,7 +39,10 @@ deadlifts / lunges are being logged.
   meta-regression ≈ 8 direct; Krieger found diminishing returns past 6–8).
   The engine never grows a session past this — more volume means another
   training day, not a bigger day.
-- Spacing: **48 hours between sessions that train the same muscle.**
+- Spacing: **about 48 hours between sessions that train the same
+  muscle**, read as two calendar days and at least 40 hours, so the same
+  time every other day counts (a session that starts an hour earlier, or
+  a clock change, does not push it to a third day).
   Muscle protein synthesis stays elevated for roughly 24–48 hours after a
   hard bout (MacDougall 1995: about double baseline at 24 h, nearly back by
   36 h), and force and performance after a hard, high-volume session
@@ -359,11 +362,12 @@ instructions. It is allowed to choose; it is not trusted to count. So:
   running, or one that has run its course, the coach sees each muscle's
   last session, sets this week against a target (MEV, or the MAV range
   for up to three focus muscles the athlete chose), room before MRV, and
-  whether it is ready: rested 48 hours (§2) with room left. It composes a
-  session from ready muscles, focus first. A composed session that
-  includes a muscle inside its 48 hours is not refused, since the athlete
-  may have asked for it, but the card names the muscle and the hours, and
-  the coach is sent back to reconsider. The athlete's own templates are
+  whether it is ready: rested about 48 hours (two calendar days and at
+  least 40 hours, §2) with room left. It composes a session from ready
+  muscles, focus first. A composed session that includes a muscle that
+  has not had its rest is not refused, since the athlete may have asked
+  for it, but the card notes the muscle and the hours, and the coach is
+  sent back to reconsider. Nothing is changed by that note. The athlete's own templates are
   never checked against it.
 - **The block editor is the source of truth afterwards.** A block the
   coach built is an ordinary block. Saving it ends the one that was

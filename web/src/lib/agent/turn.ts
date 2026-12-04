@@ -217,9 +217,10 @@ export async function runTurn(args: {
         }
         cards.push(out.card)
       }
-      // A check-in logged alongside a plan needs no second look
-      const needs =
-        call.name === 'log_checkin' ? out.isError || !plansToday : out.followUp
+      // A check-in or a focus is an input to today's plan: it needs a
+      // second look only when no plan came with it
+      const input = call.name === 'log_checkin' || call.name === 'set_focus'
+      const needs = input ? out.isError || !plansToday : out.followUp
       if (needs) again = true
       results.push({
         type: 'tool_result',

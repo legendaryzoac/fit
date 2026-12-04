@@ -170,6 +170,9 @@ export interface DayPlan {
   items: DayPlanItem[]
   /** What the engine changed while checking it, in plain words. */
   adjustments: string[]
+  /** What it left as written but the athlete should know, e.g. a muscle
+   * that has not had its rest. */
+  warnings?: string[]
   source: CoachSource
   createdAt: string
 }
