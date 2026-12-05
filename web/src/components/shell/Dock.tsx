@@ -8,6 +8,7 @@ import {
   IconToday,
   IconTrends,
 } from './icons'
+import { useStyle } from '../../lib/style'
 
 export type DockTab = 'today' | 'log' | 'plan' | 'trends'
 export type DockMode = 'tabs' | 'live' | 'timer'
@@ -83,14 +84,18 @@ export function Dock({
     TABS.findIndex((t) => t.value === tab),
   )
   const parked = mode !== 'tabs'
+  const plates = useStyle() === 'plates'
 
   return (
     <div
+      // Plate Rack's dock is always the dark rack, whatever the page theme:
+      // scoping the dark tokens here keeps every colour inside it in step.
+      data-theme={plates ? 'dark' : undefined}
       className={`fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] ${
         raised ? 'z-[60]' : 'z-30'
       }`}
     >
-      <div className="mx-auto max-w-column overflow-hidden rounded-xl bg-surface/90 shadow-float backdrop-blur-xl">
+      <div className="mx-auto max-w-column overflow-hidden rounded-xl bg-surface/90 shadow-float backdrop-blur-xl plates:bg-surface/95 plates:text-ink">
         {/* The parked session: grows out of the top of the dock */}
         <div
           className={`motion-slow grid transition-[grid-template-rows] ${
@@ -131,7 +136,7 @@ export function Dock({
                   type="button"
                   onClick={live?.onOpen}
                   tabIndex={mode === 'live' ? 0 : -1}
-                  className="pressable flex h-9 shrink-0 items-center rounded-pill bg-brand-soft px-3.5 text-caption font-semibold text-brand-strong"
+                  className="pressable flex h-9 shrink-0 items-center rounded-pill bg-brand-soft px-3.5 text-caption font-semibold text-brand-strong plates:rounded-sm plates:bg-brand plates:text-on-brand"
                 >
                   Resume
                 </button>
@@ -196,15 +201,25 @@ export function Dock({
         <nav aria-label="Sections" className="h-dock">
           <div className="relative grid h-full w-full grid-cols-4">
             {/* One indicator, a column wide, slides by whole columns */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 flex w-1/4 flex-col items-center justify-center gap-0.5 transition-transform duration-[320ms] ease-out"
-              style={{ transform: `translateX(${activeIndex * 100}%)` }}
-            >
-              <div className="h-7 w-14 rounded-pill bg-brand-soft" />
-              {/* Same stack as a tab, so the pill lands on the icon row */}
-              <span className="invisible text-micro font-semibold">Today</span>
-            </div>
+            {plates ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/4 p-1.5 transition-transform duration-[320ms] ease-out"
+                style={{ transform: `translateX(${activeIndex * 100}%)` }}
+              >
+                <div className="h-full w-full rounded-lg bg-brand" />
+              </div>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 flex w-1/4 flex-col items-center justify-center gap-0.5 transition-transform duration-[320ms] ease-out"
+                style={{ transform: `translateX(${activeIndex * 100}%)` }}
+              >
+                <div className="h-7 w-14 rounded-pill bg-brand-soft" />
+                {/* Same stack as a tab, so the pill lands on the icon row */}
+                <span className="invisible text-micro font-semibold">Today</span>
+              </div>
+            )}
             {TABS.map((t) => {
               const active = t.value === tab
               return (
@@ -214,7 +229,11 @@ export function Dock({
                   onClick={() => onTab(t.value)}
                   aria-current={active ? 'page' : undefined}
                   className={`pressable relative z-10 flex h-full flex-col items-center justify-center gap-0.5 text-micro transition-colors duration-[200ms] ease-standard ${
-                    active ? 'font-semibold text-brand-strong' : 'text-ink-3'
+                    active
+                      ? plates
+                        ? 'font-semibold text-on-brand'
+                        : 'font-semibold text-brand-strong'
+                      : 'text-ink-3'
                   }`}
                 >
                   <span className="flex h-7 items-center justify-center">

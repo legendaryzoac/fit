@@ -32,7 +32,7 @@ export function Stepper({
     Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n))
 
   return (
-    <div className="motion-quick inline-flex rounded-sm bg-surface-2 transition-[background-color,box-shadow] focus-within:bg-surface focus-within:[box-shadow:inset_0_0_0_1.5px_var(--brand)]">
+    <div className="motion-quick inline-flex rounded-sm bg-surface-2 transition-[background-color,box-shadow] focus-within:bg-surface focus-within:[box-shadow:inset_0_0_0_1.5px_var(--mark)]">
       <button
         type="button"
         aria-label={`${ariaLabel} down`}

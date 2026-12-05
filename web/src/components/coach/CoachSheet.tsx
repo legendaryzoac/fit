@@ -138,7 +138,7 @@ export function CoachSheet({
               type="button"
               disabled={!isLast || busy}
               onClick={() => send(o)}
-              className="pressable h-9 rounded-pill bg-brand-soft px-3.5 text-[14px] font-semibold text-brand-strong disabled:bg-surface-2 disabled:font-medium disabled:text-ink-3"
+              className="pressable h-9 rounded-pill bg-brand-soft px-3.5 text-[14px] font-semibold text-brand-strong disabled:bg-surface-2 plates:border-[1.5px] plates:border-ink plates:bg-transparent plates:text-ink plates:disabled:border-transparent plates:disabled:bg-surface-2 disabled:font-medium disabled:text-ink-3"
             >
               {o}
             </button>
@@ -200,7 +200,7 @@ export function CoachSheet({
             autoComplete="off"
             enterKeyHint="send"
             maxLength={2000}
-            className="h-12 min-w-0 flex-1 rounded-pill bg-surface-2 px-5 text-body text-ink placeholder:text-ink-3 focus-visible:outline-none focus:[box-shadow:inset_0_0_0_1.5px_var(--brand)]"
+            className="h-12 min-w-0 flex-1 rounded-pill bg-surface-2 px-5 text-body text-ink placeholder:text-ink-3 focus-visible:outline-none focus:[box-shadow:inset_0_0_0_1.5px_var(--mark)]"
           />
           <button
             type="submit"

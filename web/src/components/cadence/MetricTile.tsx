@@ -3,7 +3,7 @@ import { Sparkline, type SparkTone } from './Sparkline'
 export type DeltaTone = 'up' | 'down' | 'neutral'
 
 const DELTA: Record<DeltaTone, string> = {
-  up: 'text-brand-strong',
+  up: 'text-brand-strong plates:text-green-strong',
   down: 'text-rose-strong',
   neutral: 'text-ink-3',
 }
