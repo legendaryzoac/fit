@@ -119,16 +119,20 @@ export function recorder(): AgentEffects & {
   plans: DayPlan[]
   notes: CoachNote[]
   checkins: Array<Record<string, unknown>>
+  focus: string[][]
 } {
   const plans: DayPlan[] = []
   const notes: CoachNote[] = []
   const checkins: Array<Record<string, unknown>> = []
+  const focus: string[][] = []
   return {
     plans,
     notes,
     checkins,
+    focus,
     setDayPlan: (p) => plans.push(p),
     addNote: (n) => notes.push(n),
     saveCheckin: (c) => checkins.push(c),
+    setFocus: (m) => focus.push(m),
   }
 }

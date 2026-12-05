@@ -124,6 +124,7 @@ describe('POST /api/agent', () => {
       'offer_choices',
       'log_checkin',
       'remember',
+      'set_focus',
     ])
     expect(sent.tools?.every((t) => 'strict' in t && t.strict === true)).toBe(true)
     // no sampling parameters: this model rejects them

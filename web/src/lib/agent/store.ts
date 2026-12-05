@@ -1,5 +1,6 @@
-// What the coach keeps on this device: today's conversation, today's plan
-// and the notes it was asked to remember. All three are plain data, so a
+// What the coach keeps on this device: today's conversation, today's plan,
+// the notes it was asked to remember and the muscles to prioritise when no
+// block is running. All of it is plain data, so a
 // change to the model, the prompt or the tools never strands them. Keys go
 // through storageKey, so the demo has its own copies.
 //
@@ -9,12 +10,14 @@
 
 import { useSyncExternalStore } from 'react'
 import { storageKey } from '../storage'
+import { MAX_FOCUS } from './block'
 import { localToday } from '../weights'
 import type { CoachNote, DayPlan, ThreadEntry } from './types'
 
 const THREAD_KEY = 'fit.coachThread'
 const PLAN_KEY = 'fit.coachDayPlan'
 const NOTES_KEY = 'fit.coachNotes'
+const FOCUS_KEY = 'fit.coachFocus'
 
 const MAX_THREAD = 60
 
@@ -44,9 +47,10 @@ export function setCoachScope(id: string): void {
   emit()
 }
 
-/** Forget the conversation, the plan and the notes in the current scope. */
+/** Forget the conversation, the plan, the notes and the focus in the
+ * current scope. */
 export function clearCoach(): void {
-  for (const key of [THREAD_KEY, PLAN_KEY, NOTES_KEY]) {
+  for (const key of [THREAD_KEY, PLAN_KEY, NOTES_KEY, FOCUS_KEY]) {
     try {
       localStorage.removeItem(storageKey(scoped(key)))
     } catch {
@@ -168,6 +172,28 @@ export function removeNote(id: string): void {
   )
 }
 
+// ---- open-training focus ----
+
+const EMPTY_FOCUS: string[] = []
+
+const focusOf = cached<string[]>((raw) => {
+  const v = parseJson(raw)
+  return Array.isArray(v)
+    ? v.filter((m): m is string => typeof m === 'string').slice(0, MAX_FOCUS)
+    : EMPTY_FOCUS
+})
+
+/** The muscles the coach prioritises while no block is running. */
+export function getFocus(): string[] {
+  return focusOf(FOCUS_KEY)
+}
+
+/** An empty list clears it. */
+export function setFocus(muscles: string[]): void {
+  const kept = [...new Set(muscles)].slice(0, MAX_FOCUS)
+  write(FOCUS_KEY, kept.length > 0 ? kept : null)
+}
+
 // ---- hooks ----
 
 export function useThread(): ThreadEntry[] {
@@ -180,4 +206,8 @@ export function useDayPlan(): DayPlan | null {
 
 export function useNotes(): CoachNote[] {
   return useSyncExternalStore(subscribeCoach, getNotes, getNotes)
+}
+
+export function useFocus(): string[] {
+  return useSyncExternalStore(subscribeCoach, getFocus, getFocus)
 }

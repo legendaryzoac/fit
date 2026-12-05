@@ -153,6 +153,15 @@ export function CoachSheet({
         </p>
       )
     }
+    if (c.type === 'focus') {
+      return (
+        <p key={key} className="text-caption text-ink-3">
+          {c.muscles.length > 0
+            ? `Focus without a block: ${c.muscles.join(', ')}`
+            : 'Focus cleared'}
+        </p>
+      )
+    }
     return (
       <p key={key} className="text-caption text-ink-3">
         Check-in logged: {checkinLine(c.saved as Record<string, unknown>)}

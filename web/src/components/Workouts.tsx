@@ -15,8 +15,10 @@ import { applyTrim, generatedRoutine } from '../lib/agent/options'
 import {
   addNote,
   getDayPlan,
+  getFocus,
   getNotes,
   setDayPlan,
+  setFocus,
   useDayPlan,
 } from '../lib/agent/store'
 import type {
@@ -1755,8 +1757,9 @@ export function Workouts({
       strap: strapSummary(strap, Date.now()),
       notes: getNotes(),
       dayPlan: getDayPlan(),
+      openFocus: getFocus(),
     }),
-    { saveCheckin: onSaveCheckin, setDayPlan, addNote },
+    { saveCheckin: onSaveCheckin, setDayPlan, addNote, setFocus },
   )
   // Shown on Home when a plan item could not be started; gone once there
   // is a plan again

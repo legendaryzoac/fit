@@ -19,6 +19,7 @@ import { durationMinutes, localDay, sessionLoad } from '../wellness'
 import type { Workout } from '../workouts'
 import { volumeZone } from './block'
 import { makeCatalog, type Catalog } from './catalog'
+import { openTraining, openTrainingState } from './open'
 import { buildOptions, nextBlockOption, type DayOption } from './options'
 import { localDateOf } from './plan'
 import type { AgentContext, Trim } from './types'
@@ -257,6 +258,9 @@ export function prepare(ctx: AgentContext): Prepared {
     }
   })
 
+  // No block, or one that has run its course: the coach composes on demand
+  const open = openTraining(ctx, ctx.openFocus ?? [])
+
   const state: Record<string, unknown> = {
     now: {
       date: today,
@@ -310,6 +314,7 @@ export function prepare(ctx: AgentContext): Prepared {
       },
     }),
     today: { scheduled, next: nextBlockOption(ctx), trained, plan },
+    ...(open && { open_training: openTrainingState(open) }),
     options: options.map(optionForModel),
     volume7d,
     recent,

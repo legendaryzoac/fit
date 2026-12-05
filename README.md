@@ -34,6 +34,9 @@ today?"* — then works out the answer with you. The coach can:
 - plan the day: session, warm-up, cool-down and wind-down;
 - reshape that plan when you are short on time, run down, or working around
   an injury;
+- train you without a block: ask for a workout on whatever day suits you and
+  it composes one from the muscles that are rested (about 48 hours since
+  they were last trained) and short of their week, your focus muscles first;
 - build multi-week training blocks by talking them through.
 
 It runs on the cheapest current Claude model. What makes it trustworthy is
@@ -100,12 +103,21 @@ what you said      ─┘   {messages}        prompt, tools, budget ◀─ text 
 
 **The model proposes, the engine disposes.** The coach's tools
 (`set_day_plan`, `propose_block`, `get_exercise_history`, `log_checkin`,
-`remember`, …) run in the browser, where the data and the engine already
-live. A day plan can only reference things the app already knows how to
+`remember`, `set_focus`, …) run in the browser, where the data and the
+engine already live. A day plan can only reference things the app already knows how to
 start, and a block is validated against the volume landmarks documented in
 [`PROGRESSION.md`](PROGRESSION.md). Anything that fails validation goes back
 to the model as an error to fix; anything that was clamped is shown on the
 card. Nothing starts, and no block is saved, without a tap from you.
+
+**Training without a block.** Without a block the snapshot carries, per muscle,
+when it was last trained and with what, its sets this week against a target,
+the room left before the weekly maximum, and whether it has had its rest
+(two calendar days and at least 40 hours).
+The coach composes a session from that by default and uses a template only
+when you name one. Tell it which muscles to bring up (three at most) and it
+keeps them with `set_focus`; you can change them under Settings, Coach. If a
+composed session trains a muscle that is not yet rested, the card says so.
 
 **Front-loaded, so it is cheap.** The research digest and tool list form a
 fixed, cached prompt prefix. Each message carries a compact `<state>`

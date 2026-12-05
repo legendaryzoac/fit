@@ -87,6 +87,7 @@ export function useCoach(
           saveCheckin: (p) => effectsRef.current.saveCheckin(p),
           setDayPlan: (p) => effectsRef.current.setDayPlan(p),
           addNote: (n) => effectsRef.current.addNote(n),
+          setFocus: (m) => effectsRef.current.setFocus(m),
         },
       })
         .then((out) => {
