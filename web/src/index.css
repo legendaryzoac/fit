@@ -3,14 +3,21 @@
    lib/theme.ts). Tailwind utilities read the runtime variables through
    `@theme inline`, so `bg-canvas` follows the theme without a rebuild.
 
-   The palette is monochrome with one accent. Greys carry the interface,
+   Two styles share these tokens: Classic is the default below, and Plate
+   Rack overrides it under [data-style="plates"].
+
+   The Classic palette is monochrome with one accent. Greys carry the interface,
    dark blue marks what is live or chosen, and amber and rose appear only
    as status. Token names predate this palette (ember, sky): they name a
    role (effort, rest), not the colour they once were. */
 @import '@fontsource-variable/manrope';
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/big-shoulders-display';
 @import 'tailwindcss';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* plates: applies a class only under the Plate Rack style */
+@custom-variant plates (&:where([data-style='plates'], [data-style='plates'] *));
 
 :root {
   color-scheme: light;
@@ -87,6 +94,47 @@
   --shadow-lift: 0 1px 2px #0b0f1a0f, 0 12px 32px -16px #0b0f1a33;
   --shadow-float: 0 16px 40px -12px #0b0f1a59;
 
+  /* Shared with Plate Rack so components can name it in either style:
+     recovered and done. */
+  --green: #1a8a4f;
+  --green-strong: #136b3c;
+  --green-soft: #dcf1e5;
+  --on-green: #ffffff;
+
+  /* The colour of a mark that is chosen or focused, not acted on */
+  --mark: var(--brand);
+
+  /* Per-style faces, corners and display type, read by @theme inline */
+  --app-sans: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+  --app-display: var(--app-sans);
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  /* A control's corner: a pill here, squared in Plate Rack */
+  --r-control: 999px;
+  --t-display-xl: 64px;
+  --t-display-xl-lh: 1;
+  --t-display-xl-w: 600;
+  --t-display-xl-ls: -0.02em;
+  --t-display-lg: 48px;
+  --t-display-lg-lh: 52px;
+  --t-display-lg-w: 600;
+  --t-display-lg-ls: -0.02em;
+  --t-display: 36px;
+  --t-display-lh: 40px;
+  --t-display-w: 600;
+  --t-display-ls: -0.015em;
+  --t-title-lg: 26px;
+  --t-title-lg-lh: 32px;
+  --t-title-lg-w: 600;
+  --t-title-lg-ls: -0.01em;
+  --t-numeric-lg: 22px;
+  --t-numeric-lg-lh: 26px;
+  --t-numeric-lg-w: 600;
+  --t-numeric-lg-ls: -0.01em;
+
   /* Motion */
   --motion-quick: 120ms;
   --motion-base: 200ms;
@@ -158,12 +206,235 @@
   --series-6: #008300;
   --series-7: #9085e9;
 
+  --green: #3fbf7a;
+  --green-strong: #8fdcb2;
+  --green-soft: #12301f;
+  --on-green: #0a0b0e;
+
   --shadow-lift: 0 0 0 1px #eef1f60f;
   --shadow-float: 0 16px 40px -12px #00000099, 0 0 0 1px #eef1f614;
 }
 
+/* Plate Rack, opted into from Settings (lib/style.ts). The palette is
+   borrowed from competition bumper plates, and each plate colour means one
+   thing everywhere: red is effort and the action you take, blue is rest,
+   yellow is caution, green is recovered. Neutrals have no hue. Danger is a
+   deeper red that always sits beside a word. Red stays on the action
+   itself: the tonal steps of the brand role (soft fills, strong text for
+   links and chosen states) are ink, so red never leaks into links, tints
+   or secondary buttons. */
+[data-style='plates'] {
+  color-scheme: light;
+
+  --canvas: #ffffff;
+  --surface: #f4f4f5;
+  --surface-2: #e9e9ec;
+  --surface-3: #dcdce0;
+  --hairline: #12131619;
+  --scrim: #12131680;
+
+  --ink: #121316;
+  --ink-2: #43464d;
+  --ink-3: #5c6068;
+  --ink-4: #8b8f98;
+  /* The select chevron, in ink-2: an SVG background can't read a var */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343464d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  /* Red plate: the action you take and what is live or chosen */
+  --brand: #dd1f2a;
+  --brand-strong: #121316;
+  --brand-press: #c01822;
+  --brand-soft: #ececee;
+  --on-brand: #ffffff;
+
+  /* Effort is the red plate too: work reads as red, rest as blue */
+  --ember: #dd1f2a;
+  --ember-strong: #b0121b;
+  --ember-soft: #fde3e3;
+  --on-ember: #ffffff;
+
+  /* Blue plate: rest and recovery */
+  --sky: #1d4fd8;
+  --sky-strong: #173fae;
+  --sky-soft: #e1e9fd;
+  --on-sky: #ffffff;
+
+  /* Yellow plate: caution. Text in yellow uses the strong step. */
+  --amber: #f2bd0a;
+  --amber-strong: #7a5b00;
+  --amber-soft: #fdf2c8;
+  --on-amber: #121316;
+
+  /* Green plate: recovered, done, good to go */
+  --green: #15924a;
+  --green-strong: #0d6b34;
+  --green-soft: #dbf2e3;
+  --on-green: #ffffff;
+
+  /* Danger: a deeper red than the action, always beside a word */
+  --rose: #a5121b;
+  --rose-strong: #8a0e16;
+  --rose-soft: #f9dcdc;
+  --on-rose: #ffffff;
+
+  /* Charts. Sleep walks the blue (rest) ramp. Heart-rate zones climb the
+     plates in weight order: 5 kg white, 10 green, 15 yellow, 20 blue,
+     25 red. Unordered series lead with the plate colours. */
+  --sleep-deep: #173fae;
+  --sleep-rem: #4c7bf0;
+  --sleep-light: #a9c0f8;
+  --sleep-awake: #dcdce0;
+  --zone-1: #b9bcc4;
+  --zone-2: #15924a;
+  --zone-3: #f2bd0a;
+  --zone-4: #1d4fd8;
+  --zone-5: #dd1f2a;
+  --series-1: #1d4fd8;
+  --series-2: #dd1f2a;
+  --series-3: #15924a;
+  --series-4: #d9a400;
+  --series-5: #e87ba4;
+  --series-6: #0f7c7c;
+  --series-7: #6250d6;
+
+  --shadow-lift: 0 0 0 1px #12131612;
+  --shadow-float: 0 18px 40px -14px #12131666, 0 0 0 1px #1213160f;
+
+  --mark: var(--ink);
+
+  --app-sans: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
+  --app-display: 'Big Shoulders Display Variable', 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 16px;
+  --r-control: 6px;
+  /* A condensed face needs more size and weight for the same presence */
+  --t-display-xl: 80px;
+  --t-display-xl-lh: 0.9;
+  --t-display-xl-w: 800;
+  --t-display-xl-ls: -0.01em;
+  --t-display-lg: 60px;
+  --t-display-lg-lh: 0.92;
+  --t-display-lg-w: 800;
+  --t-display-lg-ls: -0.01em;
+  --t-display: 44px;
+  --t-display-lh: 0.95;
+  --t-display-w: 800;
+  --t-display-ls: -0.005em;
+  --t-title-lg: 32px;
+  --t-title-lg-lh: 1;
+  --t-title-lg-w: 800;
+  --t-title-lg-ls: 0;
+  --t-numeric-lg: 28px;
+  --t-numeric-lg-lh: 28px;
+  --t-numeric-lg-w: 800;
+  --t-numeric-lg-ls: 0;
+}
+
+/* Plate Rack at night, and anything Plate Rack scopes dark (the dock) */
+[data-style='plates'][data-theme='dark'],
+[data-style='plates'] [data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #0e0f11;
+  --surface: #18191c;
+  --surface-2: #222327;
+  --surface-3: #2e2f34;
+  --hairline: #f4f4f514;
+  --scrim: #00000099;
+
+  --ink: #f4f4f5;
+  --ink-2: #b4b6bd;
+  --ink-3: #91949c;
+  --ink-4: #686b74;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4b6bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  --brand: #e8272f;
+  --brand-strong: #f4f4f5;
+  --brand-press: #c91f27;
+  --brand-soft: #2a2b30;
+  --on-brand: #ffffff;
+
+  --ember: #e8272f;
+  --ember-strong: #ff8a8f;
+  --ember-soft: #3d1517;
+  --on-ember: #ffffff;
+
+  --sky: #4c7dff;
+  --sky-strong: #a3bbff;
+  --sky-soft: #15224a;
+  --on-sky: #0e0f11;
+
+  --amber: #ffd23a;
+  --amber-strong: #ffe07a;
+  --amber-soft: #3a2f0b;
+  --on-amber: #0e0f11;
+
+  --green: #2fc46a;
+  --green-strong: #85e3aa;
+  --green-soft: #10331f;
+  --on-green: #0e0f11;
+
+  --rose: #f05252;
+  --rose-strong: #ff9e9e;
+  --rose-soft: #421618;
+  --on-rose: #0e0f11;
+
+  /* The ramp runs the other way here: more is brighter */
+  --sleep-deep: #a3bbff;
+  --sleep-rem: #4c7dff;
+  --sleep-light: #24408f;
+  --sleep-awake: #3a3c43;
+  --zone-1: #5c5f68;
+  --zone-2: #2fc46a;
+  --zone-3: #ffd23a;
+  --zone-4: #4c7dff;
+  --zone-5: #ff3b44;
+  --series-1: #4c7dff;
+  --series-2: #ff3b44;
+  --series-3: #2fc46a;
+  --series-4: #e0b000;
+  --series-5: #e0709a;
+  --series-6: #22a3a3;
+  --series-7: #9085e9;
+
+  --shadow-lift: 0 0 0 1px #f4f4f50f;
+  --shadow-float: 0 16px 40px -12px #00000099, 0 0 0 1px #f4f4f514;
+}
+
 @theme inline {
-  --font-sans: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+  --font-sans: var(--app-sans);
+  --font-display: var(--app-display);
+
+  --radius-xs: var(--r-xs);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-control: var(--r-control);
+
+  --text-display-xl: var(--t-display-xl);
+  --text-display-xl--line-height: var(--t-display-xl-lh);
+  --text-display-xl--font-weight: var(--t-display-xl-w);
+  --text-display-xl--letter-spacing: var(--t-display-xl-ls);
+  --text-display-lg: var(--t-display-lg);
+  --text-display-lg--line-height: var(--t-display-lg-lh);
+  --text-display-lg--font-weight: var(--t-display-lg-w);
+  --text-display-lg--letter-spacing: var(--t-display-lg-ls);
+  --text-display: var(--t-display);
+  --text-display--line-height: var(--t-display-lh);
+  --text-display--font-weight: var(--t-display-w);
+  --text-display--letter-spacing: var(--t-display-ls);
+  --text-title-lg: var(--t-title-lg);
+  --text-title-lg--line-height: var(--t-title-lg-lh);
+  --text-title-lg--font-weight: var(--t-title-lg-w);
+  --text-title-lg--letter-spacing: var(--t-title-lg-ls);
+  --text-numeric-lg: var(--t-numeric-lg);
+  --text-numeric-lg--line-height: var(--t-numeric-lg-lh);
+  --text-numeric-lg--font-weight: var(--t-numeric-lg-w);
+  --text-numeric-lg--letter-spacing: var(--t-numeric-lg-ls);
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -198,6 +469,11 @@
   --color-amber-soft: var(--amber-soft);
   --color-on-amber: var(--on-amber);
 
+  --color-green: var(--green);
+  --color-green-strong: var(--green-strong);
+  --color-green-soft: var(--green-soft);
+  --color-on-green: var(--on-green);
+
   --color-rose: var(--rose);
   --color-rose-strong: var(--rose-strong);
   --color-rose-soft: var(--rose-soft);
@@ -227,11 +503,6 @@
 }
 
 @theme {
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
   --radius-pill: 999px;
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -245,22 +516,6 @@
   --container-column: 720px;
 
   /* Type scale: text-<name> sets size, line height, weight and tracking */
-  --text-display-xl: 64px;
-  --text-display-xl--line-height: 1;
-  --text-display-xl--font-weight: 600;
-  --text-display-xl--letter-spacing: -0.02em;
-  --text-display-lg: 48px;
-  --text-display-lg--line-height: 52px;
-  --text-display-lg--font-weight: 600;
-  --text-display-lg--letter-spacing: -0.02em;
-  --text-display: 36px;
-  --text-display--line-height: 40px;
-  --text-display--font-weight: 600;
-  --text-display--letter-spacing: -0.015em;
-  --text-title-lg: 26px;
-  --text-title-lg--line-height: 32px;
-  --text-title-lg--font-weight: 600;
-  --text-title-lg--letter-spacing: -0.01em;
   --text-title: 20px;
   --text-title--line-height: 26px;
   --text-title--font-weight: 600;
@@ -282,10 +537,6 @@
   --text-micro--line-height: 14px;
   --text-micro--font-weight: 500;
   --text-micro--letter-spacing: 0.01em;
-  --text-numeric-lg: 22px;
-  --text-numeric-lg--line-height: 26px;
-  --text-numeric-lg--font-weight: 600;
-  --text-numeric-lg--letter-spacing: -0.01em;
 
   --animate-pop: pop var(--motion-base) var(--ease-standard);
   @keyframes pop {
@@ -320,6 +571,16 @@
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
+  /* The display face (Big Shoulders in Plate Rack; the body face in
+     Classic) sets big titles and big numbers */
+  .text-display-xl,
+  .text-display-lg,
+  .text-display,
+  .text-title-lg,
+  .text-numeric-lg,
+  .font-display {
+    font-family: var(--font-display);
+  }
   ::selection {
     background: var(--brand-soft);
     color: var(--brand-strong);
@@ -328,7 +589,7 @@
     outline: none;
   }
   :focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--mark);
     outline-offset: 2px;
   }
   input,

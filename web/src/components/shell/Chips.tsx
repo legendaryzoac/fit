@@ -34,7 +34,7 @@ export function Chips<T extends string>({
             onClick={() => onChange(o.value)}
             className={`pressable h-9 shrink-0 rounded-pill px-3.5 text-[14px] ${
               selected
-                ? 'bg-brand-soft font-semibold text-brand-strong'
+                ? 'bg-brand-soft font-semibold text-brand-strong plates:bg-ink plates:text-canvas'
                 : 'bg-surface-2 font-medium text-ink-2'
             }`}
           >
@@ -63,7 +63,7 @@ export function Chip({
       onClick={onClick}
       className={`pressable h-9 shrink-0 rounded-pill px-3.5 text-[14px] ${
         selected
-          ? 'bg-brand-soft font-semibold text-brand-strong'
+          ? 'bg-brand-soft font-semibold text-brand-strong plates:bg-ink plates:text-canvas'
           : 'bg-surface-2 font-medium text-ink-2'
       }`}
     >

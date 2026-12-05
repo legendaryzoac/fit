@@ -57,7 +57,9 @@ export function SetRow({
       <div className={grid(fields.length, check)}>
         <span
           className={`flex h-7 w-7 items-center justify-center rounded-pill text-caption font-semibold ${
-            done ? 'bg-brand-soft text-brand-strong' : 'bg-surface-2 text-ink-2'
+            done
+              ? 'bg-brand-soft text-brand-strong plates:bg-green-soft plates:text-green-strong'
+              : 'bg-surface-2 text-ink-2'
           }`}
         >
           {index}
@@ -82,9 +84,9 @@ export function SetRow({
             onClick={onToggleDone}
             aria-pressed={done}
             aria-label={`Set ${index} done`}
-            className={`pressable motion-base flex h-11 w-11 items-center justify-center rounded-pill transition-[background-color,color] ${
+            className={`pressable motion-base flex h-11 w-11 items-center justify-center rounded-control transition-[background-color,color] ${
               done
-                ? 'bg-brand text-on-brand'
+                ? 'bg-brand text-on-brand plates:bg-green plates:text-on-green'
                 : 'bg-surface-2 text-ink-3 hover:bg-surface-3'
             }`}
           >

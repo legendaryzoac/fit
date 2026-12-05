@@ -1021,7 +1021,7 @@ export function MesoSetup({
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-pill text-caption font-semibold ${
                           count > 0
-                            ? 'bg-brand-soft text-brand-strong'
+                            ? 'bg-brand-soft text-brand-strong plates:border-[1.5px] plates:border-ink plates:bg-transparent plates:text-ink'
                             : 'bg-surface-2 text-ink-3'
                         }`}
                       >
