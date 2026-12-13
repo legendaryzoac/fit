@@ -194,12 +194,19 @@ function proposeBlock(input: unknown, ctx: AgentContext, prep: Prepared): ToolOu
   return ok(
     {
       status: changed ? 'shown_with_notes' : 'shown',
+      ...(p.revises && {
+        revises: `${p.revises.name}, in week ${p.revises.week}; saving keeps its logged weeks`,
+      }),
       ...(check.adjustments.length > 0 && { engine_changes: check.adjustments }),
       ...(check.warnings.length > 0 && { warnings: check.warnings }),
       weekly_sets: Object.fromEntries(
         p.volume.map((v) => [v.muscle, { sets: v.sets, zone: v.zone }]),
       ),
-      days: p.days.map((d, i) => ({ label: d.label, min: p.minutes[i] })),
+      days: p.days.map((d, i) => ({
+        label: d.label,
+        ...(d.kind === 'cardio' && { kind: 'cardio' }),
+        min: p.minutes[i],
+      })),
     },
     {
       card: { type: 'block', id: crypto.randomUUID(), proposal: p },

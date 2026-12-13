@@ -1,5 +1,6 @@
+import { cardioLine } from '../../lib/agent/cardio'
 import type { BlockProposal, VolumeRow } from '../../lib/agent/types'
-import { WEEKDAY_SHORT } from '../../lib/mesocycle'
+import { dayKind, WEEKDAY_SHORT } from '../../lib/mesocycle'
 import { Button } from '../cadence/Button'
 
 const ZONE_LABEL: Record<VolumeRow['zone'], string> = {
@@ -82,12 +83,18 @@ export function BlockCard({
     0,
   )
   const notes = [...proposal.adjustments, ...proposal.warnings]
+  const cardioDays = proposal.days.filter((d) => dayKind(d) === 'cardio').length
+  const strengthDays = proposal.days.length - cardioDays
+  const revision = proposal.revises != null
   return (
     <div className="rounded-lg bg-surface-2 p-4">
-      <p className="text-eyebrow text-ink-2">Block proposal</p>
+      <p className="text-eyebrow text-ink-2">
+        {revision ? `Changes to ${proposal.revises!.name}` : 'Block proposal'}
+      </p>
       <h3 className="mt-0.5 text-title text-ink">{proposal.name}</h3>
       <p className="text-caption text-ink-2">
-        {proposal.weeks} weeks · {proposal.days.length} days · {sets} sets a week
+        {proposal.weeks} weeks · {strengthDays} lifting
+        {cardioDays > 0 && ` · ${cardioDays} cardio`} · {sets} sets a week
         {proposal.focus.length > 0 && ` · focus ${proposal.focus.join(', ')}`}
       </p>
       {proposal.rationale && (
@@ -112,7 +119,9 @@ export function BlockCard({
                   </span>
                 </div>
                 <p className="text-caption text-ink-2">
-                  {d.exercises.map((e) => `${e.name} ${e.setCount}`).join(' · ')}
+                  {dayKind(d) === 'cardio'
+                    ? `Cardio · ${cardioLine(d.sections ?? [])}`
+                    : d.exercises.map((e) => `${e.name} ${e.setCount}`).join(' · ')}
                 </p>
               </div>
             </div>
@@ -120,16 +129,20 @@ export function BlockCard({
         ))}
       </div>
 
-      <p className="mt-3 text-eyebrow text-ink-2">Weekly sets, week 1</p>
-      <div className="mt-1">
-        {proposal.volume.map((row) => (
-          <VolumeMeter key={row.muscle} row={row} />
-        ))}
-      </div>
-      <p className="mt-1 text-micro text-ink-3">
-        Each track ends at that muscle&rsquo;s weekly maximum. The tick is the
-        least that still builds; under it is maintenance.
-      </p>
+      {proposal.volume.length > 0 && (
+        <>
+          <p className="mt-3 text-eyebrow text-ink-2">Weekly sets, week 1</p>
+          <div className="mt-1">
+            {proposal.volume.map((row) => (
+              <VolumeMeter key={row.muscle} row={row} />
+            ))}
+          </div>
+          <p className="mt-1 text-micro text-ink-3">
+            Each track ends at that muscle&rsquo;s weekly maximum. The tick is
+            the least that still builds; under it is maintenance.
+          </p>
+        </>
+      )}
 
       {notes.length > 0 && (
         <p className="mt-2 text-caption text-ink-3">Engine: {notes.join(' ')}</p>
@@ -137,22 +150,29 @@ export function BlockCard({
 
       {saved ? (
         <p className="mt-3.5 text-body font-medium text-brand-strong">
-          Saved. Edit it any time from Plan.
+          {revision ? 'Block updated.' : 'Saved.'} Edit it any time from Plan.
         </p>
       ) : (
         <>
           <div className="mt-3.5 flex gap-2">
             <Button variant="primary" className="flex-1" onClick={onSave}>
-              Save block
+              {revision ? 'Save changes' : 'Save block'}
             </Button>
             <Button variant="quiet" className="flex-1" onClick={onCustomize}>
               Customize
             </Button>
           </div>
-          {replaces && (
+          {revision ? (
             <p className="mt-2 text-caption text-ink-3">
-              Saving ends {replaces}.
+              Updates the running block in week {proposal.revises!.week}. Logged
+              sessions and progression carry over.
             </p>
+          ) : (
+            replaces && (
+              <p className="mt-2 text-caption text-ink-3">
+                Saving ends {replaces}.
+              </p>
+            )
           )}
         </>
       )}

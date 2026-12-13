@@ -2242,6 +2242,8 @@ export function Workouts({
     if (!(await confirmReplaceLive())) return
     if (item.kind === 'custom') {
       startRows(item.title, item.exercises)
+    } else if (item.kind === 'cardio') {
+      setMode(startTimer('cardio', item.sections, item.title))
     } else if (item.kind === 'routine') {
       const r = resolveRoutine(item.routineId, templates)
       if (!r) return gone()
@@ -2287,6 +2289,13 @@ export function Workouts({
    * the current one ends first, and only once the athlete has agreed. */
   async function saveCoachBlock(cardId: string, proposal: BlockProposal) {
     const old = activeMeso(mesos)
+    // A revision rewrites the running block in place: its weeks stay logged
+    if (old && proposal.revises?.mesoId === old.id) {
+      const meso = mesoFromProposal(proposal, Date.now(), old)
+      upsertMeso(meso)
+      coach.markBlockSaved(cardId, meso.id)
+      return
+    }
     if (old) {
       const ok = await confirm({
         title: `End ${old.name}?`,
@@ -2315,7 +2324,7 @@ export function Workouts({
       { label: 'Feeling beat up', say: 'I am beat up today. Go easy.' },
       ...(!meso || mesoOverdue(meso, Date.now())
         ? [{ label: 'Build a block', say: 'Build me a training block.' }]
-        : []),
+        : [{ label: 'Change my block', say: 'I want to change my current block.' }]),
       ...(lift
         ? [
             {
@@ -2634,6 +2643,9 @@ export function Workouts({
         <MesoCard
           onCoach={() =>
             setMode({ m: 'coach', seed: 'Build me a training block.' })
+          }
+          onCoachAdjust={() =>
+            setMode({ m: 'coach', seed: 'I want to change my current block.' })
           }
           meso={activeMeso(mesos)}
           workouts={workouts}
@@ -3091,8 +3103,9 @@ export function Workouts({
           onCustomizeBlock={(cardId, p) =>
             setMode({
               m: 'meso-setup',
-              initial: mesoFromProposal(p, Date.now()),
-              draft: true,
+              initial: mesoFromProposal(p, Date.now(), activeMeso(mesos)),
+              // A revision edits the running block; only a new one replaces it
+              draft: p.revises?.mesoId !== activeMeso(mesos)?.id,
               cardId,
             })
           }

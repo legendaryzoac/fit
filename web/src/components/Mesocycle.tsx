@@ -106,6 +106,7 @@ export function MesoCard({
   onEdit,
   onPlan,
   onCoach,
+  onCoachAdjust,
 }: {
   meso?: Mesocycle
   workouts: Workout[]
@@ -113,6 +114,8 @@ export function MesoCard({
   onEnd: (status: 'completed' | 'abandoned') => void
   onEdit: () => void
   onPlan: () => void
+  /** Rework the running block by talking it through with the coach. */
+  onCoachAdjust?: () => void
   /** Build the block by talking it through with the coach. */
   onCoach: () => void
 }) {
@@ -318,6 +321,11 @@ export function MesoCard({
           <Button variant="tonal" size="sm" onClick={onEdit}>
             Edit block
           </Button>
+          {!overdue && onCoachAdjust && (
+            <Button variant="quiet" size="sm" onClick={onCoachAdjust}>
+              Adjust with coach
+            </Button>
+          )}
           <Button variant="ghost-danger" size="sm" onClick={endBlock}>
             End block
           </Button>

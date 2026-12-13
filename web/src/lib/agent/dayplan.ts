@@ -33,7 +33,12 @@ export function generatedTitle(
 
 /** True for the items that are training rather than recovery. */
 export function isSession(item: DayPlanItem): boolean {
-  return item.kind === 'block' || item.kind === 'template' || item.kind === 'custom'
+  return (
+    item.kind === 'block' ||
+    item.kind === 'template' ||
+    item.kind === 'custom' ||
+    item.kind === 'cardio'
+  )
 }
 
 /** Has this item been logged today? */
@@ -50,6 +55,7 @@ export function planItemDone(
       )
     case 'template':
     case 'custom':
+    case 'cardio':
       return todays.some((w) => w.kind !== 'recovery' && w.title === item.title)
     case 'routine':
     case 'user-routine':

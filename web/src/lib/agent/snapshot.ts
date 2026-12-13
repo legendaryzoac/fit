@@ -7,17 +7,20 @@
 import { epley } from '../analytics'
 import {
   activeMeso,
+  dayKind,
   doneDayIndexes,
   isDeloadWeek,
   mesoOverdue,
   mesoWeek,
   sessionsForToday,
   WEEKDAY_SHORT,
+  type MesoDay,
 } from '../mesocycle'
 import { recommendations, weeklySetsByMuscle } from '../progression'
 import { durationMinutes, localDay, sessionLoad } from '../wellness'
 import type { Workout } from '../workouts'
 import { volumeZone } from './block'
+import { cardioForModel } from './cardio'
 import { makeCatalog, type Catalog } from './catalog'
 import { openTraining, openTrainingState } from './open'
 import { buildOptions, nextBlockOption, type DayOption } from './options'
@@ -25,6 +28,23 @@ import { localDateOf } from './plan'
 import type { AgentContext, Trim } from './types'
 
 const DAY = 86_400_000
+
+/** A block day in propose_block's own fields, so it can be sent back with
+ * one thing changed. */
+function dayForModel(d: MesoDay) {
+  const cardio = dayKind(d) === 'cardio'
+  return {
+    label: d.label,
+    weekday: d.weekday != null ? WEEKDAY_SHORT[d.weekday].toLowerCase() : 'any',
+    kind: cardio ? 'cardio' : 'strength',
+    exercises: cardio
+      ? []
+      : d.exercises.map((e) => ({ name: e.name, sets: e.setCount })),
+    cardio: cardio && d.sections && d.sections.length > 0
+      ? cardioForModel(d.sections)
+      : null,
+  }
+}
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
@@ -200,10 +220,7 @@ export function prepare(ctx: AgentContext): Prepared {
       days: meso.days.map((d, i) => ({
         // A finished block has no sessions left to plan, so no ids to use
         ...(!overdue && { id: `block:${i}` }),
-        label: d.label,
-        ...(d.weekday != null && {
-          weekday: WEEKDAY_SHORT[d.weekday].toLowerCase(),
-        }),
+        ...dayForModel(d),
         ...(done.has(i) && { done: true }),
       })),
     }
@@ -234,6 +251,7 @@ export function prepare(ctx: AgentContext): Prepared {
             ...(i.kind === 'custom' && {
               exercises: i.exercises.map((e) => ({ name: e.name, sets: e.sets })),
             }),
+            ...(i.kind === 'cardio' && { cardio: cardioForModel(i.sections) }),
             ...('trim' in i && i.trim && { trim: trimForModel(i.trim) }),
           })),
         }
@@ -305,12 +323,8 @@ export function prepare(ctx: AgentContext): Prepared {
         name: ctx.pendingBlock.name,
         weeks: ctx.pendingBlock.weeks,
         focus_muscles: ctx.pendingBlock.focus,
-        days: ctx.pendingBlock.days.map((d) => ({
-          label: d.label,
-          weekday:
-            d.weekday != null ? WEEKDAY_SHORT[d.weekday].toLowerCase() : 'any',
-          exercises: d.exercises.map((e) => ({ name: e.name, sets: e.setCount })),
-        })),
+        revise_active_block: ctx.pendingBlock.revises != null,
+        days: ctx.pendingBlock.days.map(dayForModel),
       },
     }),
     today: { scheduled, next: nextBlockOption(ctx), trained, plan },

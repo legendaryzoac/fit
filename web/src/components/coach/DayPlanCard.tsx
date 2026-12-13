@@ -1,3 +1,4 @@
+import { cardioLine } from '../../lib/agent/cardio'
 import { isSession, planItemDone } from '../../lib/agent/dayplan'
 import type { DayPlan, DayPlanItem } from '../../lib/agent/types'
 import { localToday } from '../../lib/weights'
@@ -6,6 +7,7 @@ import { Button } from '../cadence/Button'
 import { IconCheck } from '../shell/icons'
 
 function itemLine(item: DayPlanItem): string | null {
+  if (item.kind === 'cardio') return cardioLine(item.sections)
   if (!('exercises' in item) || item.exercises.length === 0) return null
   const sets = item.exercises.reduce((n, e) => n + e.sets, 0)
   return `${item.exercises.length} exercises · ${sets} sets`
