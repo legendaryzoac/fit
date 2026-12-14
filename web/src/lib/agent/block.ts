@@ -5,8 +5,16 @@
 // cap is applied the way plannedSets would apply it, but visibly.
 
 import { MUSCLE_GROUPS } from '../exercises'
-import type { MesoDay, Mesocycle } from '../mesocycle'
+import {
+  activeMeso,
+  dayKind,
+  mesoOverdue,
+  mesoWeek,
+  type MesoDay,
+  type Mesocycle,
+} from '../mesocycle'
 import { SESSION_SET_CAP, landmarksFor } from '../progression'
+import { cardioMinutes, checkCardio } from './cardio'
 import type { Catalog } from './catalog'
 import { strengthMinutes } from './options'
 import { checkExerciseRows } from './plan'
@@ -69,6 +77,7 @@ export function weeklyVolume(
 ): VolumeRow[] {
   const sets = new Map<string, number>()
   for (const d of days) {
+    if (dayKind(d) === 'cardio') continue
     for (const e of d.exercises) {
       const muscle = e.muscle ?? lookup(e.name)
       if (!muscle || UNTRACKED.has(muscle)) continue
@@ -113,14 +122,39 @@ export function checkBlock(
 
   const name = text(input.name, 80) || 'Training block'
 
+  // A revision changes the block that is running instead of starting a new
+  // one: same id and start date, so logged sessions and progression stay.
+  const running = activeMeso(ctx.mesos)
+  let revises: BlockProposal['revises']
+  if (input.revise_active_block === true) {
+    if (running && !mesoOverdue(running, ctx.now)) {
+      revises = {
+        mesoId: running.id,
+        name: running.name,
+        week: mesoWeek(running, ctx.now) + 1,
+      }
+    } else {
+      adjustments.push(
+        'There is no running block to revise, so this is shown as a new block.',
+      )
+    }
+  }
+
   const askedWeeks =
     typeof input.weeks === 'number' && Number.isFinite(input.weeks)
       ? Math.round(input.weeks)
       : 5
-  const weeks = Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, askedWeeks))
+  let weeks = Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, askedWeeks))
   if (weeks !== askedWeeks) {
     adjustments.push(
       `Length set to ${weeks} weeks (blocks run ${MIN_WEEKS} to ${MAX_WEEKS}, deload included).`,
+    )
+  }
+  // A revised block cannot end before the week it is in
+  if (revises && weeks < revises.week) {
+    weeks = Math.min(MAX_WEEKS, revises.week)
+    adjustments.push(
+      `Length kept at ${weeks} weeks: the block is already in week ${revises.week}.`,
     )
   }
 
@@ -150,6 +184,14 @@ export function checkBlock(
   rawDays.slice(0, MAX_DAYS).forEach((raw, i) => {
     if (!isObject(raw)) return
     const label = text(raw.label, 60) || `Day ${i + 1}`
+    const wd = WEEKDAYS.indexOf(text(raw.weekday, 8).toLowerCase())
+    if (raw.kind === 'cardio') {
+      const sections = checkCardio(raw.cardio, label, errors, adjustments)
+      if (sections.length === 0) return
+      asked.push(wd === -1 ? undefined : wd)
+      days.push({ label, kind: 'cardio', exercises: [], sections })
+      return
+    }
     const rows = checkExerciseRows(
       raw.exercises,
       label,
@@ -160,7 +202,6 @@ export function checkBlock(
       MAX_DAY_EXERCISES,
     )
     if (rows.length === 0) return
-    const wd = WEEKDAYS.indexOf(text(raw.weekday, 8).toLowerCase())
     asked.push(wd === -1 ? undefined : wd)
     days.push({
       label,
@@ -171,6 +212,11 @@ export function checkBlock(
   if (days.length === 0) {
     errors.push('No day had a usable exercise.')
     return fail()
+  }
+  if (!days.some((d) => dayKind(d) === 'strength')) {
+    warnings.push(
+      'Every day is cardio, so nothing in this block trains a muscle directly.',
+    )
   }
 
   // Weekdays: keep what was asked; everything else is spread over the week
@@ -230,8 +276,11 @@ export function checkBlock(
       rationale: text(input.rationale, 320),
       volume,
       minutes: days.map((d) =>
-        strengthMinutes(d.exercises.reduce((n, e) => n + e.setCount, 0)),
+        dayKind(d) === 'cardio'
+          ? cardioMinutes(d.sections ?? [])
+          : strengthMinutes(d.exercises.reduce((n, e) => n + e.setCount, 0)),
       ),
+      ...(revises && { revises }),
       adjustments,
       warnings,
     },
@@ -241,17 +290,38 @@ export function checkBlock(
   }
 }
 
-/** The proposal as a block the app can save. Starts today, active. */
-export function mesoFromProposal(p: BlockProposal, now: number): Mesocycle {
+const copyDays = (days: MesoDay[]): MesoDay[] =>
+  days.map((d) => ({
+    ...d,
+    exercises: d.exercises.map((e) => ({ ...e })),
+    ...(d.sections && { sections: d.sections.map((s) => ({ ...s })) }),
+  }))
+
+/**
+ * The proposal as a block the app can save. A new block starts today; a
+ * revision keeps the running block's id, start date and status, so the
+ * weeks already logged still count and progression carries on from them.
+ */
+export function mesoFromProposal(
+  p: BlockProposal,
+  now: number,
+  running?: Mesocycle,
+): Mesocycle {
+  if (p.revises && running && running.id === p.revises.mesoId) {
+    return {
+      ...running,
+      name: p.name,
+      weeks: p.weeks,
+      focus: [...p.focus],
+      days: copyDays(p.days),
+    }
+  }
   return {
     id: crypto.randomUUID(),
     name: p.name,
     weeks: p.weeks,
     focus: [...p.focus],
-    days: p.days.map((d) => ({
-      ...d,
-      exercises: d.exercises.map((e) => ({ ...e })),
-    })),
+    days: copyDays(p.days),
     startDate: new Date(now).toISOString(),
     status: 'active',
   }

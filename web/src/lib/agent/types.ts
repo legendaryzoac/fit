@@ -8,7 +8,7 @@ import type { CustomExercise } from '../exercises'
 import type { MesoDay, Mesocycle } from '../mesocycle'
 import type { Template } from '../templates'
 import type { WeightUnit } from '../units'
-import type { Workout } from '../workouts'
+import type { IntervalSection, Workout } from '../workouts'
 
 // ---- wire ----
 
@@ -154,6 +154,8 @@ export type DayPlanItem =
       trim?: Trim
     })
   | (ItemBase & { kind: 'custom'; exercises: PlannedExercise[] })
+  /** A cardio session the coach composed: runs in the interval timer. */
+  | (ItemBase & { kind: 'cardio'; sections: IntervalSection[] })
   | (ItemBase & { kind: 'routine'; routineId: string })
   | (ItemBase & { kind: 'user-routine'; templateId: string })
   | (ItemBase & {
@@ -202,6 +204,8 @@ export interface BlockProposal {
   minutes: number[]
   adjustments: string[]
   warnings: string[]
+  /** Set when this changes the running block instead of replacing it. */
+  revises?: { mesoId: string; name: string; week: number }
 }
 
 // ---- thread ----

@@ -887,7 +887,11 @@ const BLOCK_INTENT =
   /\b(block|program|programme|mesocycle)\b|\b(build|make|write|design|create|new)\b.*\b(plan|routine|split)\b|\btraining plan\b/
 /** "Make me a plan for today" is about the day, not a block. */
 const ABOUT_THE_DAY = /\b(today|tonight|my day|this (morning|afternoon|evening))\b/
-const wantsBlock = (t: string) => BLOCK_INTENT.test(t) && !ABOUT_THE_DAY.test(t)
+/** "Change my block" is about the running block, not a new one. */
+const CHANGE_BLOCK =
+  /\b(change|adjust|tweak|edit|rework|modify|update|swap|move)\b.*\b(current |my |this )?(block|program|programme|plan)\b/
+const wantsBlock = (t: string) =>
+  BLOCK_INTENT.test(t) && !ABOUT_THE_DAY.test(t) && !CHANGE_BLOCK.test(t)
 /** In the opening request a muscle is a focus only when it is asked for as
  * one: "get back into lifting" is not a back block. */
 const FOCUS_CUE = /\b(focus|prioriti[sz]|emphasi[sz]|bigger|grow|bring up|build (up )?my)/
@@ -1165,6 +1169,14 @@ export function builtinReply(messages: WireMessage[]): AgentReply {
   const convo = transcript(messages)
   const raw = convo.at(-1)?.text ?? ''
   const t = norm(raw)
+
+  // Reworking a running block takes the live coach; say where to do it
+  if (state.block && !state.block.finished && CHANGE_BLOCK.test(t) && !ABOUT_THE_DAY.test(t)) {
+    return reply(
+      say('Reworking a block needs the live coach, which is not reachable right now. Edit block on the Plan tab changes it directly, and I can still reshape today.'),
+      call('offer_choices', { options: ['Plan my day', 'Short on time'] }),
+    )
+  }
 
   const building = blockFlow(convo)
   if (building) return building

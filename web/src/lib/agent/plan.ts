@@ -9,6 +9,7 @@ import {
   landmarksFor,
   weeklySetsByMuscle,
 } from '../progression'
+import { cardioMinutes, checkCardio } from './cardio'
 import type { Catalog } from './catalog'
 import { openTraining, rested } from './open'
 import {
@@ -275,6 +276,7 @@ export function checkDayPlan(
   /** Warm-up and cool-down wait until the main session is known. */
   const pending: Array<{ at: number; kind: 'warmup' | 'cooldown'; note: string }> = []
   let customUsed = false
+  let cardioUsed = false
 
   rawItems.slice(0, MAX_ITEMS).forEach((raw, n) => {
     if (!isObject(raw)) return
@@ -323,10 +325,35 @@ export function checkDayPlan(
       return
     }
 
+    if (id === 'cardio') {
+      if (cardioUsed) {
+        adjustments.push('Only one composed cardio session per day; kept the first.')
+        return
+      }
+      cardioUsed = true
+      const c = input.custom_cardio
+      if (!isObject(c)) {
+        errors.push('An item uses "cardio" but custom_cardio is null.')
+        return
+      }
+      const title = text(c.title, 60) || 'Cardio'
+      const sections = checkCardio(c.cardio, title, errors, adjustments)
+      if (sections.length === 0) return
+      items.push({
+        key,
+        kind: 'cardio',
+        title,
+        sections,
+        minutes: cardioMinutes(sections),
+        ...noteField,
+      })
+      return
+    }
+
     const option = byId.get(id)
     if (!option) {
       errors.push(
-        `Unknown option_id "${id}". Use one of: ${options.map((o) => o.id).join(', ')}, or "custom".`,
+        `Unknown option_id "${id}". Use one of: ${options.map((o) => o.id).join(', ')}, "custom" or "cardio".`,
       )
       return
     }
@@ -436,6 +463,12 @@ export function checkDayPlan(
   ) {
     errors.push(
       'custom_session was given but no item has option_id "custom". Add an item with option_id "custom" where the session belongs, or send custom_session: null.',
+    )
+  }
+
+  if (!cardioUsed && isObject(input.custom_cardio)) {
+    errors.push(
+      'custom_cardio was given but no item has option_id "cardio". Add an item with option_id "cardio" where the session belongs, or send custom_cardio: null.',
     )
   }
 

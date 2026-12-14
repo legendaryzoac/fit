@@ -40,6 +40,31 @@ const EXERCISE_ROW = {
   },
 } as const
 
+// A cardio session's shape: one form covers a steady run (one round, no
+// rest) and intervals. The engine builds the timer's sections from it.
+const CARDIO_SPEC = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['warmup_min', 'work_sec', 'rest_sec', 'rounds', 'cooldown_min'],
+  properties: {
+    warmup_min: { type: 'integer', description: 'Easy warm-up minutes, 0 to 20.' },
+    work_sec: {
+      type: 'integer',
+      description:
+        'Seconds of each work bout, 10 to 7200. For a steady session this is the whole main effort (40 min easy = 2400).',
+    },
+    rest_sec: {
+      type: 'integer',
+      description: 'Seconds of rest between bouts, 0 to 900. 0 for a steady session.',
+    },
+    rounds: {
+      type: 'integer',
+      description: 'Number of work bouts, 1 to 30. 1 for a steady session.',
+    },
+    cooldown_min: { type: 'integer', description: 'Easy cool-down minutes, 0 to 20.' },
+  },
+} as const
+
 export function agentTools(strict: boolean): Anthropic.Tool[] {
   const tools: Anthropic.Tool[] = [
     {
@@ -82,7 +107,7 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
       input_schema: {
         type: 'object',
         additionalProperties: false,
-        required: ['headline', 'rationale', 'items', 'custom_session'],
+        required: ['headline', 'rationale', 'items', 'custom_session', 'custom_cardio'],
         properties: {
           headline: {
             type: 'string',
@@ -106,7 +131,7 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
                 option_id: {
                   type: 'string',
                   description:
-                    'An id from state.options, or "custom" to place custom_session here.',
+                    'An id from state.options, "custom" to place custom_session here, or "cardio" to place custom_cardio here.',
                 },
                 note: {
                   type: 'string',
@@ -182,17 +207,43 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
               },
             ],
           },
+          custom_cardio: {
+            description:
+              'A cardio session you composed for today (a run, ride, row, intervals), or null. Use it when the athlete asks for cardio and no block day or timer template in state.options fits. It is placed by an item whose option_id is "cardio"; without that item the call is rejected.',
+            anyOf: [
+              { type: 'null' },
+              {
+                type: 'object',
+                additionalProperties: false,
+                required: ['title', 'cardio'],
+                properties: {
+                  title: {
+                    type: 'string',
+                    description: 'Short session name, for example "Easy run" or "Bike intervals".',
+                  },
+                  cardio: CARDIO_SPEC,
+                },
+              },
+            ],
+          },
         },
       },
     },
     {
       name: 'propose_block',
       description:
-        'Propose a training block (mesocycle) once you know the days per week, session length, equipment and priorities. The engine validates it against the weekly volume landmarks, the 8-set per-session cap and the exercise catalog, and returns weekly sets per muscle with their zones plus anything it clamped or rejected. If it reports errors, correct them and call again. The athlete sees the passing version as a card they can save or open in the editor.',
+        'Propose a training block (mesocycle) once you know the days per week, session length, equipment, priorities and any cardio. Days may be strength days or cardio days. Also use it to change a block: send the whole block back with only the asked-for changes, with revise_active_block true when the block being changed is the one in state.block. The engine validates it against the weekly volume landmarks, the 8-set per-session cap, the exercise catalog and the cardio limits, and returns weekly sets per muscle with their zones plus anything it clamped or rejected. If it reports errors, correct them and call again. The athlete sees the passing version as a card they can save or open in the editor.',
       input_schema: {
         type: 'object',
         additionalProperties: false,
-        required: ['name', 'weeks', 'focus_muscles', 'days', 'rationale'],
+        required: [
+          'name',
+          'weeks',
+          'focus_muscles',
+          'days',
+          'rationale',
+          'revise_active_block',
+        ],
         properties: {
           name: { type: 'string', description: 'Block name, at most 4 words.' },
           weeks: {
@@ -207,30 +258,48 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
           },
           days: {
             type: 'array',
-            description: 'Training days in weekly order, 2 to 6.',
+            description:
+              'Sessions in weekly order, up to 7: 2 to 6 strength days plus any cardio days. Two sessions may share a weekday (a run in the morning, lifting at night); list them in the order they happen.',
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['label', 'weekday', 'exercises'],
+              required: ['label', 'weekday', 'kind', 'exercises', 'cardio'],
               properties: {
                 label: {
                   type: 'string',
-                  description: 'Day name, for example "Upper A".',
+                  description: 'Day name, for example "Upper A" or "Tempo run".',
                 },
                 weekday: {
                   type: 'string',
                   enum: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun', 'any'],
                   description:
-                    'Fixed weekday when the athlete gave a schedule, otherwise "any".',
+                    'Fixed weekday when the athlete gave a schedule, otherwise "any". Give fixed weekdays whenever the block has cardio days, so hard cardio and leg days can be kept apart.',
                 },
-                exercises: { type: 'array', items: EXERCISE_ROW },
+                kind: {
+                  type: 'string',
+                  enum: ['strength', 'cardio'],
+                },
+                exercises: {
+                  type: 'array',
+                  description: 'Strength days only. Empty list for a cardio day.',
+                  items: EXERCISE_ROW,
+                },
+                cardio: {
+                  description: 'Cardio days only: the session. null for a strength day.',
+                  anyOf: [{ type: 'null' }, CARDIO_SPEC],
+                },
               },
             },
           },
           rationale: {
             type: 'string',
             description:
-              'Two sentences at most: the split, and why volume starts where it does.',
+              'Two sentences at most: the split, and why volume starts where it does. For a revision, what changed and why.',
+          },
+          revise_active_block: {
+            type: 'boolean',
+            description:
+              'True to change the block that is running (state.block) in place, keeping its start date and logged weeks. False for a new block, which replaces the running one when saved.',
           },
         },
       },
