@@ -309,9 +309,56 @@ export class SiteStack extends Stack {
     )
     distribution.grantCreateInvalidation(ciRole)
 
+    const githubOidc = (sub: string) =>
+      new iam.WebIdentityPrincipal(
+        `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`,
+        {
+          StringEquals: {
+            'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+            'token.actions.githubusercontent.com:sub': sub,
+          },
+        },
+      )
+
+    // Infra deploy role: only the `production` environment job (which needs
+    // a manual approval in GitHub) can assume it. It holds no AWS permissions
+    // of its own beyond assuming the CDK bootstrap roles, which do the deploy.
+    const infraDeployRole = new iam.Role(this, 'GithubInfraDeployRole', {
+      roleName: 'fit-github-infra-deploy',
+      assumedBy: githubOidc(`repo:${GITHUB_REPO}:environment:production`),
+    })
+    infraDeployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['sts:AssumeRole'],
+        resources: [`arn:aws:iam::${this.account}:role/cdk-hnb659fds-*-${this.account}-${this.region}`],
+      }),
+    )
+
+    // PR diff role: assumable from pull_request workflows (never from forks,
+    // which get no OIDC token). Deliberately cannot assume the CDK lookup
+    // role (ReadOnlyAccess would expose DynamoDB/S3 data to PR code), so
+    // `cdk diff` falls back to these credentials, which can only read this
+    // stack's template.
+    const diffRole = new iam.Role(this, 'GithubDiffRole', {
+      roleName: 'fit-github-diff',
+      assumedBy: githubOidc(`repo:${GITHUB_REPO}:pull_request`),
+    })
+    diffRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: [
+          'cloudformation:DescribeStacks',
+          'cloudformation:GetTemplate',
+          'cloudformation:ListStackResources',
+        ],
+        resources: [this.stackId],
+      }),
+    )
+
     new CfnOutput(this, 'BucketName', { value: siteBucket.bucketName })
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId })
     new CfnOutput(this, 'CiRoleArn', { value: ciRole.roleArn })
+    new CfnOutput(this, 'InfraDeployRoleArn', { value: infraDeployRole.roleArn })
+    new CfnOutput(this, 'DiffRoleArn', { value: diffRole.roleArn })
     new CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId })
     new CfnOutput(this, 'WebClientId', { value: webClient.userPoolClientId })
     new CfnOutput(this, 'WhoopWebhookUrl', { value: webhookUrl.url })

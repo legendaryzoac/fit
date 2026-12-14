@@ -187,9 +187,23 @@ npm run synth    # synthesize the CDK stack to validate infra
 
 ## Deploying
 
-- **Web** ships automatically: every push to `main` runs the GitHub Actions
-  workflow, which builds the PWA and syncs it to S3 in about 30 seconds.
-- **Infra** deploys run locally with `npm run deploy`.
+Every push to `main` (i.e. every merged PR) runs `.github/workflows/deploy.yml`:
+
+- **Infra** (`infra/`, `api/` or `package-lock.json` changed since the last
+  successful deploy) runs `cdk deploy` in the `production` GitHub environment,
+  which waits for a required reviewer to approve it. Uses the
+  `fit-github-infra-deploy` role, which can only assume the CDK bootstrap roles.
+- **Web** then builds the PWA and syncs it to S3 in about 30 seconds. It runs
+  straight away when infra is unchanged, and is skipped if the infra deploy
+  fails or is rejected.
+
+PRs that touch infra get a `cdk diff` against the live stack posted as a
+comment (`.github/workflows/infra-diff.yml`), updated on every push, so changes
+can be checked before merging. It uses the read-only `fit-github-diff` role,
+which can only read this stack's template.
+
+`npm run deploy` still works locally. Run *Actions → Deploy → Run workflow*
+with "deploy infra" ticked to force a CI infra deploy.
 
 ### Enabling in-app bug reports
 

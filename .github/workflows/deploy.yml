@@ -1,20 +1,91 @@
-name: Deploy to S3 + CloudFront
+name: Deploy
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy_infra:
+        description: Deploy the CDK stack even if infra/api did not change
+        type: boolean
+        default: false
 
 permissions:
   id-token: write # OIDC federation with AWS — no long-lived keys
   contents: read
+  actions: read # find the last successful deploy run
 
+# Queue rather than cancel: cancelling a run mid `cdk deploy` can leave the
+# CloudFormation stack mid-update.
 concurrency:
   group: deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Compare against the commit of the last successful deploy run, not just
+      # the previous push: a run that was rejected, failed, or replaced in the
+      # queue by a newer push must not let its infra changes slip through.
+      - name: Did anything since the last deploy touch infra or the API?
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.deploy_infra }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty')
+          echo "Last successful deploy: ${BASE:-none}"
+          # No usable base: deploy to be safe (still needs approval).
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$BASE" "$GITHUB_SHA" \
+              | grep -qE '^(infra/|api/|package-lock\.json$)'; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "infra=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment pause the job for approval.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::545628619410:role/fit-github-infra-deploy
+          aws-region: us-east-1
+
+      - run: npm run deploy -w infra -- --require-approval never
+
+  web:
+    needs: [changes, infra]
+    # Run after a successful infra deploy, or straight away when it was skipped;
+    # never ship the web app against a failed backend deploy.
+    if: always() && needs.changes.result == 'success' && (needs.infra.result == 'success' || needs.infra.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
