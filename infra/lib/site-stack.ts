@@ -281,7 +281,11 @@ export class SiteStack extends Stack {
     table.grantReadData(webhookFn)
     webhookFn.addToRolePolicy(whoopSsmRead)
     syncFn.grantInvoke(webhookFn)
-    const webhookUrl = webhookFn.addFunctionUrl({
+    // Deliberately not a stack output: CI deploy logs are public, and the URL
+    // only needs re-registering with WHOOP occasionally. Find it in the Lambda
+    // console or with:
+    //   aws lambda get-function-url-config --function-name <WhoopWebhookFn name>
+    webhookFn.addFunctionUrl({
       authType: lambda.FunctionUrlAuthType.NONE,
     })
 
@@ -361,7 +365,6 @@ export class SiteStack extends Stack {
     new CfnOutput(this, 'DiffRoleArn', { value: diffRole.roleArn })
     new CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId })
     new CfnOutput(this, 'WebClientId', { value: webClient.userPoolClientId })
-    new CfnOutput(this, 'WhoopWebhookUrl', { value: webhookUrl.url })
     new CfnOutput(this, 'Url', { value: `https://${DOMAIN}` })
   }
 }
