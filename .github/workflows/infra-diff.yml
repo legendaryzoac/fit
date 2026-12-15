@@ -9,6 +9,7 @@ on:
       - api/**
       - package-lock.json
       - .github/workflows/infra-diff.yml
+      - .github/scripts/cdk-diff-comment.cjs
 
 permissions:
   id-token: write # OIDC: assume the read-only fit-github-diff role
@@ -56,37 +57,13 @@ jobs:
           DIFF_EXIT: ${{ steps.diff.outputs.exit }}
         with:
           script: |
-            const fs = require('fs')
-            const marker = '<!-- cdk-diff -->'
-            const out = fs.readFileSync('cdk-diff.txt', 'utf8')
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-            const sha = context.payload.pull_request.head.sha.slice(0, 7)
-
-            let summary
-            if (process.env.DIFF_EXIT !== '0') {
-              summary = '❌ **`cdk diff` failed**: see the output below.'
-            } else {
-              const m = out.match(/Number of stacks with differences:\s*(\d+)/)
-              const resourceChanges = (out.match(/^\[[-+~]\] AWS::/gm) || []).length
-              summary = m && m[1] === '0'
-                ? '✅ **No infrastructure changes.** Merging deploys only the web app.'
-                : `📝 **${resourceChanges} resource change(s).** Merging will deploy these after approval.`
-            }
-
-            const risky = out.split('\n').filter(l =>
-              /^\[-\] AWS::/.test(l) || /replace/i.test(l))
-            const warning = risky.length
-              ? '\n\n⚠️ **Destroys or replaces resources:**\n```\n' + risky.join('\n') + '\n```'
-              : ''
-
-            const MAX = 60000
-            const body_out = out.length > MAX
-              ? out.slice(0, MAX) + `\n… truncated, full output in the run log`
-              : out
-
-            const body = `${marker}\n### Infra diff (\`${sha}\`)\n\n${summary}${warning}\n\n` +
-              `<details><summary>Full <code>cdk diff</code></summary>\n\n\`\`\`\n${body_out}\n\`\`\`\n</details>\n\n` +
-              `[Run log](${runUrl})`
+            const { buildComment, MARKER: marker } = require('./.github/scripts/cdk-diff-comment.cjs')
+            const body = buildComment({
+              out: require('fs').readFileSync('cdk-diff.txt', 'utf8'),
+              exitCode: Number(process.env.DIFF_EXIT),
+              sha: context.payload.pull_request.head.sha.slice(0, 7),
+              runUrl: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            })
 
             const { owner, repo } = context.repo
             const issue_number = context.payload.pull_request.number
