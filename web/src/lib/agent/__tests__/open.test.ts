@@ -434,4 +434,49 @@ describe('the built-in coach, as reviewed', () => {
     const sets = plan.custom_session!.exercises.reduce((n, e) => n + e.sets, 0)
     expect(sets).toBeLessThanOrEqual(5)
   })
+
+  describe('cardio in the morning, lifting at night', () => {
+    const rope = {
+      id: 'w-rope',
+      start: iso(0, 6),
+      end: iso(0, 7),
+      kind: 'cardio' as const,
+      title: 'Jump Rope',
+      weightUnit: 'lb' as const,
+      exercises: [],
+    }
+    const withRope = () => noBlock({ workouts: [PUSH, PULL, LEGS, rope] })
+
+    it('still plans a lift once only cardio is logged', () => {
+      for (const text of [
+        'Build me a hypertrophy focused upper body workout for today.',
+        "That's my cardio done, I want to do a strength workout too",
+        'Will you not let me plan a workout on top of it?',
+        'Plan my day',
+      ]) {
+        const r = ask(text, withRope())
+        const plan = planOf(r) as ReturnType<typeof planOf> & { headline: string }
+        expect(plan.headline).not.toBe('Training done')
+        expect(plan.custom_session?.exercises.length).toBeGreaterThan(0)
+        expect(plan.rationale).toMatch(/Jump Rope is already logged/)
+      }
+    })
+
+    it('builds upper body from upper-body muscles', () => {
+      const ctx = withRope()
+      const r = ask('Build me a hypertrophy focused upper body workout for today.', ctx)
+      for (const m of trains(ctx, r)) {
+        expect(['chest', 'back', 'shoulders', 'biceps', 'triceps']).toContain(m)
+      }
+    })
+
+    it('calls the day done once the lift is in too', () => {
+      const lift = strength(0, 'Legs', [['Back squat', 3, 225, 6]], {
+        start: iso(0, 5),
+        end: iso(0, 6),
+      })
+      const r = ask('Plan my day', noBlock({ workouts: [PUSH, PULL, rope, lift] }))
+      expect((planOf(r) as { headline?: string }).headline).toBe('Training done')
+    })
+  })
 })

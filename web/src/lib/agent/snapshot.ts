@@ -235,6 +235,10 @@ export function prepare(ctx: AgentContext): Prepared {
       min: durationMinutes(w) ?? undefined,
     }))
   if (trained.some((t) => t.kind !== 'recovery')) flags.push('trained_today')
+  // A morning run and an evening lift is a normal day: say which kind is
+  // in, so cardio done never reads as the lifting done
+  if (trained.some((t) => t.kind === 'strength')) flags.push('lifted_today')
+  if (trained.some((t) => t.kind === 'cardio' || t.kind === 'speed')) flags.push('cardio_today')
   const scheduled =
     meso && !mesoOverdue(meso, ctx.now)
       ? sessionsForToday(meso, ctx.workouts, ctx.now).map((i) => `block:${i}`)

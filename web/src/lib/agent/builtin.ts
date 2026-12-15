@@ -162,6 +162,10 @@ interface Mods {
   optionId?: string
   rest?: boolean
   trainAnyway?: boolean
+  /** Asked for lifting ("strength workout", "upper body today"). */
+  wantsLift?: boolean
+  /** Asked for cardio ("a run", "some cardio"). */
+  wantsCardio?: boolean
 }
 
 const PART_MUSCLES: Record<string, string[]> = {
@@ -194,6 +198,11 @@ const RUN_DOWN =
 const GREAT =
   /\b(feel(ing)? (great|good|strong|fresh|amazing)|slept (well|great)|fully recovered|let'?s go|ready to go)\b/
 const PAIN = /\b(hurts?|hurting|pain|painful|tweak(ed)?|injur(y|ed)|pinch(ing|ed)?|flar(e|ed|ing))\b/
+/** Asking for a lifting session, not cardio. */
+const LIFT_ASK =
+  /\b(strength|lift(ing)?|weights|hypertrophy|resistance|bodybuilding|full[- ]body)\b/
+const CARDIO_ASK =
+  /\b(cardio|run|running|jog|ride|bike|cycling|row(ing)? machine|erg|swim|conditioning|intervals|zone 2|hiit|jump rope|skipping)\b/
 const TODAYISH = /\b(today|tonight|tomorrow|later|this (morning|afternoon|evening|week))\b/
 
 /**
@@ -321,6 +330,14 @@ function readMods(t: string, state: State): Mods {
   }
   const named = forward ? undefined : namedOption(t, state)
   if (named) mods.optionId = named.id
+  // "That's my cardio done, I want a strength workout": the cardio is what
+  // happened, the lift is what is asked for
+  const asks = t
+    .split(/[,.;!?]|\bbut\b/)
+    .filter((c) => !/\b(done|finished|did|logged|already|this morning)\b/.test(c))
+    .join(' ')
+  if (hit(LIFT_ASK, asks) || (mods.today?.length ?? 0) > 0) mods.wantsLift = true
+  if (hit(CARDIO_ASK, asks)) mods.wantsCardio = true
   return mods
 }
 
@@ -351,6 +368,17 @@ function planDay(
   const sleepId = has(state, 'routine:sleep') ? 'routine:sleep' : null
   const evening = sleepId ? [{ option_id: sleepId, note: 'Before bed', trim: NO_TRIM }] : []
   const trainedToday = flags.includes('trained_today')
+  // Cardio and lifting are separate sessions: a morning run does not use
+  // up the evening lift, and the other way round
+  const trainedList = (state.today?.trained ?? []).filter((x) => x.kind !== 'recovery')
+  const liftedToday =
+    flags.includes('lifted_today') || trainedList.some((x) => x.kind === 'strength')
+  const cardioToday =
+    flags.includes('cardio_today') ||
+    trainedList.some((x) => x.kind === 'cardio' || x.kind === 'speed')
+  const cardioDone = trainedList.find((x) => x.kind === 'cardio' || x.kind === 'speed')?.title
+  /** Done is done only for the kind of session wanted now. */
+  const wantedDone = mods.wantsCardio && !mods.wantsLift ? cardioToday : liftedToday
 
   const restPlan = (headline: string, rationale: string, lead: string) =>
     reply(
@@ -379,9 +407,19 @@ function planDay(
     .map((id) => options.find((o) => o.id === id))
     .filter((o): o is StateOption => !!o)
     .filter((o) => !trainedTitles.some((title) => title.startsWith(o.title)))
+    // Asked for a lift: the cardio left on the schedule can wait
+    .filter((o) => !(mods.wantsLift && !mods.wantsCardio && o.kind === 'cardio'))
 
-  if (trainedToday && !mods.trainAnyway && !mods.optionId && remaining.length === 0) {
-    const done = state.today?.trained?.find((t) => t.kind !== 'recovery')?.title
+  if (
+    trainedToday &&
+    wantedDone &&
+    !mods.trainAnyway &&
+    !mods.optionId &&
+    remaining.length === 0
+  ) {
+    const done =
+      trainedList.find((t) => (liftedToday ? t.kind === 'strength' : true))?.title ??
+      trainedList[0]?.title
     const asked = mods.minutes || mods.gentle || mods.avoid
     return restPlan(
       'Training done',
@@ -405,9 +443,22 @@ function planDay(
     if (remaining.length > 0) {
       sessions = remaining
       why = `Week ${block.week} of ${block.weeks}${block.deload ? ', deload' : ''}: ${remaining.map((o) => o.title).join(' and ')} ${remaining.length > 1 ? 'are' : 'is'} on the schedule.`
-    } else if (!anchored || mods.trainAnyway) {
+    } else if (!anchored || mods.trainAnyway || (mods.wantsLift && !liftedToday)) {
       const next = options.find((o) => o.id === state.today?.next)
-      if (next) {
+      // A lift was asked for: the next strength day, not the next cardio day
+      const nextLift =
+        mods.wantsLift && next && !lifts(next)
+          ? options.find(
+              (o) =>
+                o.id.startsWith('block:') &&
+                lifts(o) &&
+                !days.find((d) => d.id === o.id)?.done,
+            )
+          : undefined
+      if (nextLift) {
+        sessions = [nextLift]
+        why = `Week ${block.week} of ${block.weeks}${block.deload ? ', deload' : ''}: ${nextLift.title} is the next strength day.`
+      } else if (next) {
         sessions = [next]
         why = `Week ${block.week} of ${block.weeks}${block.deload ? ', deload' : ''}: ${next.title} is next up.`
       }
@@ -431,7 +482,14 @@ function planDay(
   } else if (state.open_training) {
     // No block: compose from what is rested. A template runs only when
     // the athlete names it, which mods.optionId caught above.
-    return openSession(state, state.open_training, mods, evening, focusNow)
+    return openSession(
+      state,
+      state.open_training,
+      mods,
+      evening,
+      focusNow,
+      liftedToday ? undefined : cardioDone,
+    )
   }
 
   const gentle = mods.gentle || flags.includes('readiness_low')
@@ -454,7 +512,7 @@ function planDay(
     const sets = gentle ? rows.map((r) => ({ ...r, sets: Math.max(1, r.sets - 1) })) : rows
     const short = mods.minutes ? sets.slice(0, Math.max(2, Math.floor((mods.minutes - 5) / 9))) : sets
     return reply(
-      say('Nothing is programmed, so here is a plain full-body session. Say the word and I will build you a block.'),
+      say(`${cardioDone && !liftedToday ? `${cardioDone} is in. ` : ''}Nothing is programmed, so here is a plain full-body session. Say the word and I will build you a block.`),
       call('set_day_plan', {
         headline: mods.minutes ? `Full body, ${mods.minutes} min` : 'Full body',
         rationale: `Nothing is programmed, so this covers the big patterns once.${gentle && readiness ? ` Kept light: ${readiness}.` : ''}`,
@@ -532,9 +590,14 @@ function planDay(
   const headline = [title, ...tags].join(', ')
   const changed =
     trim.swaps.length > 0 || trim.drop_sets_per_exercise > 0 || trim.keep_first_exercises > 0
-  const lead = changed
-    ? `${title}, reshaped for today: ${tags.join(', ')}.`
-    : `${title} today, as written.`
+  const lead =
+    (cardioDone && lift && !liftedToday ? `${cardioDone} is in. ` : '') +
+    (changed
+      ? `${title}, reshaped for today: ${tags.join(', ')}.`
+      : `${title} today, as written.`)
+  if (cardioDone && lift && !liftedToday) {
+    reasons.push(`${cardioDone} is already logged; cardio and lifting are separate sessions, so the lift still runs.`)
+  }
   if (!changed && readiness && lift) reasons.push('Run it as written.')
   return reply(
     say(lead),
@@ -627,6 +690,8 @@ function openSession(
   mods: Mods,
   evening: Array<Record<string, unknown>>,
   focusNow?: string[],
+  /** Cardio already logged today: the lift goes on top of it. */
+  cardioDone?: string,
 ): AgentReply {
   const focus = focusNow ?? open.focus ?? []
   const gentle = mods.gentle || (state.readiness?.flags ?? []).includes('readiness_low')
@@ -731,6 +796,9 @@ function openSession(
   const trained = rows.map((r) => r.muscle)
   const title = cap(listOf(trained))
   const reasons = [lastLine]
+  if (cardioDone) {
+    reasons.push(`${cardioDone} is already logged; cardio and lifting are separate sessions, so the lift still runs.`)
+  }
   if (mods.todayWords) {
     const early = open.muscles
       .filter((m) => !m.ready && m.room > 0 && trained.includes(m.muscle))
@@ -756,7 +824,7 @@ function openSession(
     reasons.push(`Readiness: ${readiness}.`)
   }
   return reply(
-    say(`${title} today. ${lastLine}`),
+    say(`${cardioDone ? `${cardioDone} is in. ${title} on top of it` : `${title} today`}. ${lastLine}`),
     call('set_day_plan', {
       headline: mods.minutes ? `${title}, ${mods.minutes} min` : title,
       rationale: reasons.join(' '),
@@ -819,7 +887,11 @@ const MUSCLE_WORDS: Array<{ re: string; focus: string[]; session?: string[] }> =
     focus: ['quads', 'hamstrings'],
     session: ['quads', 'hamstrings', 'glutes', 'calves'],
   },
-  { re: 'upper body', focus: ['chest', 'back', 'shoulders'] },
+  {
+    re: 'upper body',
+    focus: ['chest', 'back', 'shoulders'],
+    session: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
+  },
   { re: 'quads?', focus: ['quads'] },
   { re: 'glutes?', focus: ['glutes'] },
   { re: 'shoulders?|delts?', focus: ['shoulders'] },
