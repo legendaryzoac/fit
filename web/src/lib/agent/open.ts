@@ -232,3 +232,57 @@ export function openTrainingState(open: OpenTraining): Record<string, unknown> {
     ...(untrained.length > 0 && { not_trained_in_4_weeks: untrained }),
   }
 }
+
+// ---- a second lift on the same day ----
+//
+// Morning chest and triceps, legs in the evening is fine. The same muscle
+// twice in one day is not: whatever the 48-hour rule allows on request, a
+// muscle trained earlier today is never trained again today. Deadlifts load
+// the hamstrings and glutes, so those count as the same muscles here.
+
+/** Muscles a lift for this muscle also trains hard, both ways round. */
+const SAME_DAY_OVERLAP: Record<string, string[]> = {
+  'posterior chain': ['hamstrings', 'glutes'],
+  hamstrings: ['posterior chain'],
+  glutes: ['posterior chain'],
+}
+
+/** The muscle trained earlier today that rules this one out, if any. */
+export function trainedEarlier(muscle: string, done: readonly string[]): string | undefined {
+  if (done.includes(muscle)) return muscle
+  return (SAME_DAY_OVERLAP[muscle] ?? []).find((m) => done.includes(m))
+}
+
+export interface LiftedToday {
+  /** Strength sessions logged today, oldest first. */
+  titles: string[]
+  /** Muscles they trained, in the order they were first logged. */
+  muscles: string[]
+}
+
+/** Strength sessions already logged today (up to now), or null. */
+export function liftedToday(ctx: AgentContext): LiftedToday | null {
+  const today = localDay(new Date(ctx.now).toISOString())
+  const until = new Date(ctx.now).toISOString()
+  const sessions = ctx.workouts
+    .filter((w) => w.kind === 'strength' && w.start <= until && localDay(w.start) === today)
+    .sort((a, b) => a.start.localeCompare(b.start))
+  if (sessions.length === 0) return null
+  const muscles: string[] = []
+  for (const w of sessions) {
+    for (const e of w.exercises) {
+      if (e.sets.length === 0) continue
+      const m = ctx.lookup(e.name)
+      if (m && !UNTRACKED.has(m) && !muscles.includes(m)) muscles.push(m)
+    }
+  }
+  return {
+    titles: sessions.map((w) => (w.title || 'Strength').replace(/ · wk \d+$/, '')),
+    muscles,
+  }
+}
+
+/** The caveats that ride on a second lifting session. */
+export function secondLiftCaveat(earlier: string[]): string {
+  return `Second lift today, after ${earlier.join(' and ')}: it trains none of the same muscles, but fatigue still adds up. Eat and drink between sessions, leave a rep or two more in the tank, and if both sessions start to drag, move one to another day.`
+}

@@ -11,6 +11,7 @@
 // what it can do.
 
 import { landmarksFor, SESSION_SET_CAP } from '../progression'
+import { trainedEarlier } from './open'
 import type {
   AgentReply,
   AssistantBlock,
@@ -50,7 +51,8 @@ interface State {
   today?: {
     scheduled?: string[]
     next?: string | null
-    trained?: Array<{ title: string; kind: string }>
+    /** A lift lists the muscles it trained. */
+    trained?: Array<{ title: string; kind: string; muscles?: string[] }>
   }
   options?: StateOption[]
   open_training?: OpenState
@@ -166,6 +168,9 @@ interface Mods {
   wantsLift?: boolean
   /** Asked for cardio ("a run", "some cardio"). */
   wantsCardio?: boolean
+  /** Asked for a session to be built ("build me a workout", "another
+   * session"): on a day that is already done, a second one. */
+  wantsSession?: boolean
 }
 
 const PART_MUSCLES: Record<string, string[]> = {
@@ -203,6 +208,10 @@ const LIFT_ASK =
   /\b(strength|lift(ing)?|weights|hypertrophy|resistance|bodybuilding|full[- ]body)\b/
 const CARDIO_ASK =
   /\b(cardio|run|running|jog|ride|bike|cycling|row(ing)? machine|erg|swim|conditioning|intervals|zone 2|hiit|jump rope|skipping)\b/
+/** Asking for a session to be built, which on a day with a lift already
+ * logged means a second one. "Plan my day" is not this. */
+const SESSION_ASK =
+  /\b(build|make|give|write|put together|plan|design|create)\b(?:\s+\w+){0,5}?\s+(workout|session)\b|\b(another|second|2nd|evening|night|afternoon) (workout|session|lift)\b|\b(workout|session|lift|train) (later|tonight|this (afternoon|evening))\b/
 const TODAYISH = /\b(today|tonight|tomorrow|later|this (morning|afternoon|evening|week))\b/
 
 /**
@@ -338,6 +347,10 @@ function readMods(t: string, state: State): Mods {
     .join(' ')
   if (hit(LIFT_ASK, asks) || (mods.today?.length ?? 0) > 0) mods.wantsLift = true
   if (hit(CARDIO_ASK, asks)) mods.wantsCardio = true
+  if (hit(SESSION_ASK, asks)) {
+    mods.wantsSession = true
+    if (!mods.wantsCardio) mods.wantsLift = true
+  }
   return mods
 }
 
@@ -377,6 +390,17 @@ function planDay(
     flags.includes('cardio_today') ||
     trainedList.some((x) => x.kind === 'cardio' || x.kind === 'speed')
   const cardioDone = trainedList.find((x) => x.kind === 'cardio' || x.kind === 'speed')?.title
+  // A lift logged today: a second one may follow, never on the same muscles
+  const liftsToday = trainedList.filter((x) => x.kind === 'strength')
+  const earlier: Earlier | undefined = liftsToday.length
+    ? {
+        // "Upper A", not "Upper A · wk 2"
+        titles: liftsToday.map((x) => x.title.replace(/ · wk \d+$/, '')),
+        muscles: [...new Set(liftsToday.flatMap((x) => x.muscles ?? []))],
+      }
+    : undefined
+  /** Asked outright for another lift on a day one is in. */
+  const secondLift = !!earlier && !!mods.wantsLift && !mods.wantsCardio
   /** Done is done only for the kind of session wanted now. */
   const wantedDone = mods.wantsCardio && !mods.wantsLift ? cardioToday : liftedToday
 
@@ -415,6 +439,7 @@ function planDay(
     wantedDone &&
     !mods.trainAnyway &&
     !mods.optionId &&
+    !secondLift &&
     remaining.length === 0
   ) {
     const done =
@@ -426,7 +451,7 @@ function planDay(
       `${done ?? 'Today’s session'} is logged. What is left is winding down.`,
       asked
         ? `${done ?? 'Today’s session'} is already logged, so there is nothing left to trim. Wind down${mods.gentle ? ' and get to bed early' : ''}. Say "train anyway" for a second session.`
-        : 'The work is in. All that is left today is the wind-down.',
+        : `The work is in. All that is left today is the wind-down.${liftedToday ? ' If you want a second lift, ask for it: it will leave what you already trained alone.' : ''}`,
     )
   }
 
@@ -443,6 +468,14 @@ function planDay(
     if (remaining.length > 0) {
       sessions = remaining
       why = `Week ${block.week} of ${block.weeks}${block.deload ? ', deload' : ''}: ${remaining.map((o) => o.title).join(' and ')} ${remaining.length > 1 ? 'are' : 'is'} on the schedule.`
+    } else if (secondLift) {
+      const pick = secondBlockDay(state, earlier!, mods.today)
+      if (pick) {
+        sessions = [pick]
+        why = `Week ${block.week} of ${block.weeks}${block.deload ? ', deload' : ''}: ${pick.title} is the next strength day that leaves today’s muscles alone.`
+      } else {
+        return composedSecondLift(state, earlier!, mods, evening)
+      }
     } else if (!anchored || mods.trainAnyway || (mods.wantsLift && !liftedToday)) {
       const next = options.find((o) => o.id === state.today?.next)
       // A lift was asked for: the next strength day, not the next cardio day
@@ -489,6 +522,7 @@ function planDay(
       evening,
       focusNow,
       liftedToday ? undefined : cardioDone,
+      earlier,
     )
   }
 
@@ -545,7 +579,28 @@ function planDay(
         )
       }
     }
+    if (earlier) {
+      const catalog = state.catalog ?? {}
+      const dropped: string[] = []
+      for (const e of exercises) {
+        if (trim.swaps.some((s) => s.from === e.name)) continue
+        const muscle = Object.keys(catalog).find((m) => catalog[m].includes(e.name))
+        if (muscle && trainedEarlier(muscle, earlier.muscles)) {
+          trim.swaps.push({ from: e.name, to: '' })
+          dropped.push(e.name)
+        }
+      }
+      if (dropped.length > 0) {
+        tags.push(`no repeats from ${listOf(earlier.titles)}`)
+        reasons.push(
+          `Left out ${listOf(dropped)}: ${listOf(earlier.titles)} already trained ${dropped.length > 1 ? 'those muscles' : 'that muscle'} today, and a muscle is trained once a day.`,
+        )
+      }
+    }
     const kept = exercises.filter((e) => !trim.swaps.some((s) => s.from === e.name))
+    if (earlier && kept.length === 0) {
+      return composedSecondLift(state, earlier, mods, evening)
+    }
     if (gentle && !block?.deload) {
       trim.drop_sets_per_exercise = 1
       trim.hold_load = true
@@ -592,6 +647,7 @@ function planDay(
     trim.swaps.length > 0 || trim.drop_sets_per_exercise > 0 || trim.keep_first_exercises > 0
   const lead =
     (cardioDone && lift && !liftedToday ? `${cardioDone} is in. ` : '') +
+    (earlier && lift ? `${listOf(earlier.titles)} ${earlier.titles.length > 1 ? 'are' : 'is'} in, so this is a second lift. ` : '') +
     (changed
       ? `${title}, reshaped for today: ${tags.join(', ')}.`
       : `${title} today, as written.`)
@@ -599,6 +655,7 @@ function planDay(
     reasons.push(`${cardioDone} is already logged; cardio and lifting are separate sessions, so the lift still runs.`)
   }
   if (!changed && readiness && lift) reasons.push('Run it as written.')
+  if (earlier && lift) reasons.push(secondLiftLine(earlier))
   return reply(
     say(lead),
     call('set_day_plan', {
@@ -617,6 +674,116 @@ function planDay(
         ...evening,
       ],
       custom_session: null,
+    }),
+  )
+}
+
+// ---- a second lift today ----
+
+/** The lifts already logged today and what they trained. */
+interface Earlier {
+  titles: string[]
+  muscles: string[]
+}
+
+/** The short form for a rationale; the engine puts the full caveats on
+ * the card. */
+const secondLiftLine = (earlier: Earlier) =>
+  `Second lift today, so nothing ${listOf(earlier.titles)} trained is repeated.`
+
+const muscleOf = (state: State, name: string): string | undefined => {
+  const catalog = state.catalog ?? {}
+  return Object.keys(catalog).find((m) => catalog[m].includes(name))
+}
+
+/**
+ * The block day to run as a second lift: a strength day not done this week
+ * with something left once today's muscles come out. A day that trains
+ * what was asked for wins; otherwise the next one up. Undefined when muscles
+ * were asked for and no day trains them.
+ */
+function secondBlockDay(
+  state: State,
+  earlier: Earlier,
+  asked: string[] | undefined,
+): StateOption | undefined {
+  const next = state.today?.next
+  const days = (state.options ?? [])
+    .filter((o) => o.id.startsWith('block:') && lifts(o) && !o.done)
+    .sort((a, b) => Number(b.id === next) - Number(a.id === next))
+    .map((o) => {
+      const left = (o.exercises ?? [])
+        .map((e) => muscleOf(state, e.name))
+        .filter((m) => !m || !trainedEarlier(m, earlier.muscles))
+      return { o, left: left.length, hits: left.filter((m) => m && asked?.includes(m)).length }
+    })
+    .filter((d) => d.left > 0)
+  if (asked?.length) {
+    return days.filter((d) => d.hits > 0).sort((a, b) => b.hits - a.hits)[0]?.o
+  }
+  return days[0]?.o
+}
+
+/** A second lift composed from the catalog: what was asked for, or the big
+ * muscles today's lift left alone. */
+function composedSecondLift(
+  state: State,
+  earlier: Earlier,
+  mods: Mods,
+  evening: Array<Record<string, unknown>>,
+): AgentReply {
+  const done = listOf(earlier.titles)
+  const asked = mods.today ?? []
+  const repeats = asked.filter((m) => trainedEarlier(m, earlier.muscles))
+  const pool = (asked.length > repeats.length ? asked : PRIMARY).filter(
+    (m) =>
+      !trainedEarlier(m, earlier.muscles) &&
+      !mods.avoid?.includes(m) &&
+      (asked.includes(m) || !mods.sore?.includes(m)),
+  )
+  const gentle = mods.gentle || (state.readiness?.flags ?? []).includes('readiness_low')
+  const budget = mods.minutes ? Math.max(4, Math.floor((mods.minutes - 5) / 3)) : Infinity
+  const rows: Array<{ name: string; sets: number }> = []
+  let used = 0
+  for (const m of pool) {
+    if (rows.length >= MAX_OPEN_MUSCLES) break
+    const name = liftFor(m, undefined, state)
+    if (!name || rows.some((r) => r.name === name)) continue
+    let sets = gentle ? 2 : 3
+    if (used + sets > budget) {
+      if (rows.length >= 2) break
+      sets = Math.max(1, Math.min(sets, budget - used))
+    }
+    rows.push({ name, sets })
+    used += sets
+  }
+  const repeatLine = repeats.length
+    ? `${cap(listOf(mods.todayWords?.length ? mods.todayWords : repeats))} ${repeats.length > 1 || mods.todayWords?.some((w) => w.endsWith('s')) ? 'were' : 'was'} already trained today in ${done}, and a muscle is trained once a day.`
+    : ''
+  if (rows.length === 0) {
+    return reply(
+      say(`${repeatLine || `${done} already covered what is left to train.`} Nothing else is on the table today, so wind down.`.trim()),
+      call('set_day_plan', {
+        headline: 'Training done',
+        rationale: `${repeatLine} ${done} is logged; a second lift would only repeat it.`.trim(),
+        items: evening,
+        custom_session: null,
+      }),
+    )
+  }
+  const title = cap(listOf(rows.map((r) => muscleOf(state, r.name) ?? r.name)))
+  return reply(
+    say(`${done} ${earlier.titles.length > 1 ? 'are' : 'is'} in, so this is a second lift: ${title}. ${repeatLine}`.trim()),
+    call('set_day_plan', {
+      headline: mods.minutes ? `${title}, ${mods.minutes} min` : title,
+      rationale: [repeatLine, secondLiftLine(earlier)].filter(Boolean).join(' '),
+      items: [
+        { option_id: 'warmup', note: '', trim: NO_TRIM },
+        { option_id: 'custom', note: '', trim: NO_TRIM },
+        { option_id: 'cooldown', note: '', trim: NO_TRIM },
+        ...evening,
+      ],
+      custom_session: { title, exercises: rows },
     }),
   )
 }
@@ -692,11 +859,18 @@ function openSession(
   focusNow?: string[],
   /** Cardio already logged today: the lift goes on top of it. */
   cardioDone?: string,
+  /** A lift already logged today: this one is a second, on other muscles. */
+  earlier?: Earlier,
 ): AgentReply {
   const focus = focusNow ?? open.focus ?? []
   const gentle = mods.gentle || (state.readiness?.flags ?? []).includes('readiness_low')
   const readiness = readinessLine(state)
-  const today = mods.today ?? []
+  // A muscle is trained once a day, asked for or not
+  const repeatsToday = earlier
+    ? (mods.today ?? []).filter((m) => trainedEarlier(m, earlier.muscles))
+    : []
+  const today = (mods.today ?? []).filter((m) => !repeatsToday.includes(m))
+  const doneEarlier = (m: string) => !!earlier && !!trainedEarlier(m, earlier.muscles)
   // What is still recovering, not what is full for the week: at most three
   const resting = open.muscles
     .filter((m) => !m.ready && m.room > 0 && !today.includes(m.muscle))
@@ -734,6 +908,7 @@ function openSession(
     .filter(
       (c) =>
         c.room > 0 &&
+        !doneEarlier(c.muscle) &&
         !mods.avoid?.includes(c.muscle) &&
         (today.includes(c.muscle) || !mods.sore?.includes(c.muscle)),
     )
@@ -751,7 +926,23 @@ function openSession(
         (b.days ?? Infinity) - (a.days ?? Infinity),
     )
 
+  const repeatLine =
+    earlier && repeatsToday.length
+      ? `${cap(listOf(repeatsToday))} ${repeatsToday.length > 1 ? 'were' : 'was'} already trained today in ${listOf(earlier.titles)}, and a muscle is trained once a day.`
+      : ''
+
   if (candidates.length === 0) {
+    if (earlier) {
+      return reply(
+        say(`${repeatLine} Nothing else has had its rest, so the lifting is done for today.`.trim()),
+        call('set_day_plan', {
+          headline: 'Training done',
+          rationale: `${repeatLine} ${listOf(earlier.titles)} is logged and every other muscle with room left was trained inside 48 hours.`.trim(),
+          items: evening,
+          custom_session: null,
+        }),
+      )
+    }
     const mobility = ['routine:hips', 'routine:tspine', 'routine:hamstrings'].find((id) =>
       has(state, id),
     )
@@ -796,10 +987,11 @@ function openSession(
   const trained = rows.map((r) => r.muscle)
   const title = cap(listOf(trained))
   const reasons = [lastLine]
+  if (repeatLine) reasons.push(repeatLine)
   if (cardioDone) {
     reasons.push(`${cardioDone} is already logged; cardio and lifting are separate sessions, so the lift still runs.`)
   }
-  if (mods.todayWords) {
+  if (mods.todayWords && today.length > 0) {
     const early = open.muscles
       .filter((m) => !m.ready && m.room > 0 && trained.includes(m.muscle))
       .map((m) => m.muscle)
@@ -823,8 +1015,12 @@ function openSession(
   } else if (readiness) {
     reasons.push(`Readiness: ${readiness}.`)
   }
+  if (earlier) reasons.push(secondLiftLine(earlier))
+  const opener = earlier
+    ? `${listOf(earlier.titles)} ${earlier.titles.length > 1 ? 'are' : 'is'} in, so this is a second lift: ${title}. ${repeatLine}`
+    : `${cardioDone ? `${cardioDone} is in. ${title} on top of it` : `${title} today`}. ${lastLine}`
   return reply(
-    say(`${cardioDone ? `${cardioDone} is in. ${title} on top of it` : `${title} today`}. ${lastLine}`),
+    say(opener.trim()),
     call('set_day_plan', {
       headline: mods.minutes ? `${title}, ${mods.minutes} min` : title,
       rationale: reasons.join(' '),

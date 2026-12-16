@@ -229,11 +229,16 @@ export function prepare(ctx: AgentContext): Prepared {
   // ---- today ----
   const trained = ctx.workouts
     .filter((w) => localDay(w.start) === today)
-    .map((w) => ({
-      title: w.title || w.kind,
-      kind: w.kind,
-      min: durationMinutes(w) ?? undefined,
-    }))
+    .map((w) => {
+      // What a lift trained: a second one today has to leave these alone
+      const muscles = Object.keys(setsByMuscle(w, ctx.lookup))
+      return {
+        title: w.title || w.kind,
+        kind: w.kind,
+        min: durationMinutes(w) ?? undefined,
+        ...(muscles.length > 0 && { muscles }),
+      }
+    })
   if (trained.some((t) => t.kind !== 'recovery')) flags.push('trained_today')
   // A morning run and an evening lift is a normal day: say which kind is
   // in, so cardio done never reads as the lifting done

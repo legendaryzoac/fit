@@ -37,6 +37,9 @@ today?"* — then works out the answer with you. The coach can:
 - train you without a block: ask for a workout on whatever day suits you and
   it composes one from the muscles that are rested (about 48 hours since
   they were last trained) and short of their week, your focus muscles first;
+- build a second lift on a day one is already logged, when you ask for it
+  (chest in the morning, legs at night): never the same muscles twice in a
+  day, and the card carries the caveats that come with a double day;
 - build multi-week training blocks by talking them through, with cardio
   days (steady runs, tempo, intervals, sprints) laid out around the lifting;
 - iterate on a plan with you: after proposing a block it offers likely
