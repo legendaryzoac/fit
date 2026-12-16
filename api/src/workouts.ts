@@ -19,6 +19,9 @@ interface WorkoutSet {
   distanceM?: number
   /** Recovery holds: which side this set was (absent = bilateral). */
   side?: 'L' | 'R'
+  /** Live sessions: how long the set took, and the rest before it. */
+  setSec?: number
+  restSec?: number
 }
 
 interface WorkoutExercise {
@@ -29,6 +32,8 @@ interface WorkoutExercise {
 interface IntervalSection {
   label: string
   durationSec: number
+  /** What the section actually took, where that differs from the plan. */
+  actualSec?: number
 }
 
 const KINDS = ['strength', 'speed', 'cardio', 'recovery'] as const
@@ -181,11 +186,17 @@ function parseFeedback(raw: unknown): WorkoutFeedback | undefined {
 const num = (v: unknown): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : undefined
 
+/** A whole number of seconds, 0 to 2 hours; anything else is dropped. */
+const secs = (v: unknown): number | undefined => {
+  const n = num(v)
+  return n != null && n >= 0 && n <= 7200 ? Math.round(n) : undefined
+}
+
 const str = (v: unknown, max: number): string | undefined =>
   typeof v === 'string' && v.length > 0 && v.length <= max ? v : undefined
 
 /** Whitelist-parse an incoming workout; returns null when structurally invalid. */
-function parseWorkout(raw: unknown): Workout | null {
+export function parseWorkout(raw: unknown): Workout | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Record<string, unknown>
 
@@ -210,6 +221,8 @@ function parseWorkout(raw: unknown): Workout | null {
         durationSec: num(s?.durationSec),
         distanceM: num(s?.distanceM),
         side: parseSide(s?.side),
+        setSec: secs(s?.setSec),
+        restSec: secs(s?.restSec),
       })),
     })
   }
@@ -217,7 +230,8 @@ function parseWorkout(raw: unknown): Workout | null {
   // Interval-timer workouts (speed/cardio) record their executed plan
   let intervals: IntervalSection[] | undefined
   if (Array.isArray(r.intervals)) {
-    if (r.intervals.length > 80) return null
+    // Stopwatch sessions save their Work/Rest splits here too
+    if (r.intervals.length > 200) return null
     intervals = []
     for (const s of r.intervals) {
       const label = str((s as Record<string, unknown>)?.label, 40)
@@ -225,7 +239,12 @@ function parseWorkout(raw: unknown): Workout | null {
       if (!label || durationSec == null || durationSec < 1 || durationSec > 7200) {
         return null
       }
-      intervals.push({ label, durationSec: Math.round(durationSec) })
+      const actualSec = secs((s as Record<string, unknown>)?.actualSec)
+      intervals.push({
+        label,
+        durationSec: Math.round(durationSec),
+        ...(actualSec != null && { actualSec }),
+      })
     }
   }
 

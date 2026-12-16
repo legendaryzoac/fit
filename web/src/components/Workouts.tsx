@@ -66,6 +66,13 @@ import {
   routineSections,
 } from '../lib/routines'
 import { strapSummary, useStrapMetrics } from '../lib/strap'
+import {
+  checkSet,
+  restTargetSec,
+  setRestTarget,
+  startSet,
+  withoutTiming,
+} from '../lib/setClock'
 import { generateRoutine, suggestedMinutes } from '../lib/generate'
 import {
   enqueue,
@@ -182,6 +189,7 @@ import { Segment } from './shell/Segment'
 import { Sheet } from './shell/Sheet'
 import { useSheetDismiss } from './shell/useSheetDismiss'
 import { SlotFill } from './SlotFill'
+import { LiveClocks, PhaseStrip, RestTarget } from './SetClockBar'
 import { KIND_LEAD, PlanFields, TemplateBuilder, templateMeta } from './TemplateBuilder'
 import { Today } from './Today'
 import { WeighIn } from './WeighIn'
@@ -226,10 +234,6 @@ function fmtDateTime(iso: string): string {
 
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
-}
-
-function fmtElapsed(ms: number): string {
-  return fmtSec(ms / 1000)
 }
 
 /** Local calendar day as YYYY-MM-DD. */
@@ -282,6 +286,16 @@ function ghostLine(kind: WorkoutKind, s: WorkoutSet | undefined): string | undef
   if (s.weight == null && s.reps == null) return undefined
   const line = `Last time ${s.weight ?? '—'} × ${s.reps ?? '—'}`
   return s.rpe != null ? `${line} @ ${s.rpe}` : line
+}
+
+/** A ticked-off set's times, e.g. "Set 0:42 · rested 2:10". */
+function timingLine(s: WorkoutSet): string {
+  const parts: string[] = []
+  if (s.setSec != null) parts.push(`Set ${fmtSec(s.setSec)}`)
+  if (s.restSec != null) {
+    parts.push(`${parts.length > 0 ? 'rested' : 'Rested'} ${fmtSec(s.restSec)}`)
+  }
+  return parts.join(' · ')
 }
 
 /** Rep target a row is showing: the block's per-set plan (a 12/10 session
@@ -378,6 +392,8 @@ function SessionEditor({
   const [now, setNow] = useState(Date.now())
   const [coachHidden, setCoachHidden] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // Rest targets live in storage; bumped to re-read one after a change
+  const [, setTargetsSeen] = useState(0)
   const topRef = useRef<HTMLDivElement>(null)
   const exerciseId = useId()
   const muscleId = useId()
@@ -540,10 +556,26 @@ function SessionEditor({
     })
   }
 
+  /** A live session times its sets; past sessions and edits do not. */
+  const timed = isNew && !past
+
   function toggleDone(ei: number, si: number, prev: WorkoutSet | undefined) {
     const current = w.exercises[ei].sets[si]
     if (current.done) {
-      patchSet(ei, si, { done: false })
+      // An unticked set loses its times; the clock keeps running
+      setW({
+        ...w,
+        exercises: w.exercises.map((e, i) =>
+          i !== ei
+            ? e
+            : {
+                ...e,
+                sets: e.sets.map((s, j) =>
+                  j !== si ? s : { ...withoutTiming(s), done: false },
+                ),
+              },
+        ),
+      })
       return
     }
     // Checking an empty row adopts exactly what the row was SHOWING —
@@ -556,7 +588,13 @@ function SessionEditor({
     const exName = w.exercises[ei].name
     const bw = w.kind !== 'speed' && isBodyweight(exName)
     const presc = prescriptions?.[exName]
-    patchSet(ei, si, {
+    // Ticking a set off ends it and starts the rest after it
+    const tick = timed
+      ? checkSet(w.clock, Date.now(), restTargetSec(exName, w.kind), exName)
+      : null
+    const checked: WorkoutSet = {
+      ...withoutTiming(current),
+      ...tick?.timing,
       done: true,
       // BW moves always follow today's measurement, even inside a meso
       weight:
@@ -568,7 +606,33 @@ function SessionEditor({
       rpe: current.rpe ?? ghostRpe(presc, prev),
       durationSec: current.durationSec ?? prev?.durationSec,
       distanceM: current.distanceM ?? prev?.distanceM,
+    }
+    setW({
+      ...w,
+      ...(tick && { clock: tick.clock }),
+      exercises: w.exercises.map((e, i) =>
+        i !== ei
+          ? e
+          : { ...e, sets: e.sets.map((s, j) => (j !== si ? s : checked)) },
+      ),
     })
+  }
+
+  /** End the rest (or the wait before the first set) and time a set. */
+  function beginSet() {
+    setW((cur) => ({ ...cur, clock: startSet(cur.clock, Date.now()) }))
+  }
+
+  /** Change an exercise's rest target, and the running rest if it is that
+   * exercise's. */
+  function changeRestTarget(name: string, sec: number) {
+    const stored = setRestTarget(name, sec)
+    setTargetsSeen((n) => n + 1)
+    setW((cur) =>
+      cur.clock?.phase === 'rest' && cur.clock.name === name
+        ? { ...cur, clock: { ...cur.clock, targetSec: stored } }
+        : cur,
+    )
   }
 
   function addSet(ei: number) {
@@ -577,7 +641,13 @@ function SessionEditor({
       exercises: w.exercises.map((e, i) =>
         i !== ei
           ? e
-          : { ...e, sets: [...e.sets, { ...e.sets.at(-1), done: false }] },
+          : {
+              ...e,
+              sets: [
+                ...e.sets,
+                { ...withoutTiming(e.sets.at(-1) ?? {}), done: false },
+              ],
+            },
       ),
     })
   }
@@ -850,22 +920,24 @@ function SessionEditor({
             </IconButton>
           }
           center={
-            <div className="flex min-w-0 items-baseline gap-2">
-              {isNew ? (
-                <span className="text-numeric-lg text-ink">
-                  {fmtElapsed(now - new Date(w.start).getTime())}
-                </span>
-              ) : (
+            timed ? (
+              <LiveClocks
+                clock={w.clock}
+                now={now}
+                startMs={new Date(w.start).getTime()}
+              />
+            ) : (
+              <div className="flex min-w-0 items-baseline gap-2">
                 <span className="truncate text-body font-medium text-ink">
                   {fmtDate(w.start)}
                 </span>
-              )}
-              {totalCount > 0 && (
-                <span className="shrink-0 text-caption text-ink-2">
-                  {past ? enteredCount : doneCount} of {totalCount} sets
-                </span>
-              )}
-            </div>
+                {totalCount > 0 && (
+                  <span className="shrink-0 text-caption text-ink-2">
+                    {past ? enteredCount : doneCount} of {totalCount} sets
+                  </span>
+                )}
+              </div>
+            )
           }
           right={
             <Button variant="tonal" size="sm" onClick={finish}>
@@ -873,11 +945,20 @@ function SessionEditor({
             </Button>
           }
           progress={
-            isNew ? (
-              <Progress
-                value={totalCount > 0 ? doneCount / totalCount : 0}
-                label="Sets done"
-              />
+            timed ? (
+              <>
+                <Progress
+                  value={totalCount > 0 ? doneCount / totalCount : 0}
+                  label="Sets done"
+                />
+                <PhaseStrip
+                  clock={w.clock}
+                  now={now}
+                  done={doneCount}
+                  total={totalCount}
+                  onStartSet={beginSet}
+                />
+              </>
             ) : undefined
           }
         />
@@ -1079,6 +1160,18 @@ function SessionEditor({
                   </p>
                 )}
 
+                {timed && (
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <span className="text-caption text-ink-3">
+                      Between sets
+                    </span>
+                    <RestTarget
+                      sec={restTargetSec(e.name, w.kind)}
+                      onChange={(sec) => changeRestTarget(e.name, sec)}
+                    />
+                  </div>
+                )}
+
                 <div className="mt-3 flex flex-col">
                   <SetHeader labels={headerLabels} />
                   {e.sets.map((s, si) => {
@@ -1165,7 +1258,11 @@ function SessionEditor({
                         done={Boolean(s.done)}
                         onToggleDone={() => toggleDone(ei, si, ghost)}
                         onRemove={() => removeSet(ei, si)}
-                        ghost={ghostLine(w.kind, ghost)}
+                        ghost={
+                          s.done && (s.setSec != null || s.restSec != null)
+                            ? timingLine(s)
+                            : ghostLine(w.kind, ghost)
+                        }
                       />
                     )
                   })}
@@ -2893,7 +2990,17 @@ export function Workouts({
             if (!(await confirmReplaceLive())) return
             if (detail.kind === 'recovery') {
               // A recovery repeat re-runs the same routine in the timer.
-              setMode(startTimer('recovery', detail.intervals ?? [], detail.title))
+              // The plan, not what one run of it took
+              setMode(
+                startTimer(
+                  'recovery',
+                  (detail.intervals ?? []).map(({ label, durationSec }) => ({
+                    label,
+                    durationSec,
+                  })),
+                  detail.title,
+                ),
+              )
               return
             }
             setMode(
@@ -2910,7 +3017,7 @@ export function Workouts({
                 mesoDayIndex: undefined,
                 exercises: detail.exercises.map((e) => ({
                   ...e,
-                  sets: e.sets.map((s) => ({ ...s, done: false })),
+                  sets: e.sets.map((s) => ({ ...withoutTiming(s), done: false })),
                 })),
               }),
             )

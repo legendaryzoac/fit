@@ -42,6 +42,7 @@ export function Countdown({
   onPause,
   onResume,
   onSkip,
+  skipLabel = 'Skip',
   onEnd,
   stopwatch = false,
 }: {
@@ -57,6 +58,8 @@ export function Countdown({
   onPause: () => void
   onResume: () => void
   onSkip?: () => void
+  /** On a rest section the skip starts the next set early. */
+  skipLabel?: string
   onEnd?: () => void
   stopwatch?: boolean
 }) {
@@ -135,7 +138,7 @@ export function Countdown({
           </Button>
           {onSkip && (
             <Button variant="quiet" onClick={onSkip}>
-              Skip
+              {skipLabel}
             </Button>
           )}
           {onEnd && (

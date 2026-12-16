@@ -362,8 +362,13 @@ const BARBELL_COMPOUNDS = [
   'good morning',
 ]
 
-function repWindow(name: string): [number, number] {
+/** Heavy barbell lifts: lower rep windows and longer rests. */
+export function isBarbellCompound(name: string): boolean {
   return BARBELL_COMPOUNDS.includes(name.trim().toLowerCase())
+}
+
+function repWindow(name: string): [number, number] {
+  return isBarbellCompound(name)
     ? COMPOUND_WINDOW
     : DEFAULT_WINDOW
 }

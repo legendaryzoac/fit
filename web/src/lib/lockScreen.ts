@@ -17,6 +17,7 @@
 // interval kept as a fallback.
 
 import { cue, primeCue, warnCue } from './cue'
+import { maybeAlertRest, shownPhase, SPLIT_LABEL } from './setClock'
 import { fmtSec, isTransition } from './templates'
 import { storageKey } from './storage'
 import {
@@ -329,7 +330,8 @@ function tick(): void {
         setMeta(
           timer.title ??
             (timer.kind === 'recovery' ? 'Free stretch' : 'Cardio timer'),
-          `${Math.floor(snap.elapsedMs / 60_000)} min elapsed`,
+          (timer.splits ? `${SPLIT_LABEL[timer.splits.phase]} · ` : '') +
+            `${Math.floor(snap.elapsedMs / 60_000)} min elapsed`,
         )
         setPosition(Infinity, snap.elapsedMs / 1000, !timer.paused)
       } else {
@@ -371,15 +373,30 @@ function tick(): void {
     const currentExercise = w.exercises.find((e) =>
       e.sets.some((s) => !s.done),
     )
-    const elapsedSec = (Date.now() - new Date(w.start).getTime()) / 1000
-    // Static title per exercise; elapsed at minute granularity in the
-    // artist line — see the churn note in the timer branch above.
+    const now = Date.now()
+    const elapsedSec = (now - new Date(w.start).getTime()) / 1000
+    // The rest alert has to fire with the phone locked, too
+    maybeAlertRest(w.clock, now)
+    const phase = shownPhase(w.clock, now)
+    const sets =
+      totals.total > 0 ? `${totals.done}/${totals.total} sets · ` : ''
+    // Static title per exercise; the artist line changes with the phase
+    // or the minute, never the second — see the churn note above.
     setMeta(
       currentExercise?.name ?? w.title ?? 'Strength session',
-      (totals.total > 0 ? `${totals.done}/${totals.total} sets · ` : '') +
-        `${Math.max(0, Math.floor(elapsedSec / 60))} min in`,
+      phase === 'rest' && w.clock?.targetSec != null
+        ? `Resting · target ${fmtSec(w.clock.targetSec)} · ${sets}${Math.floor(elapsedSec / 60)} min in`
+        : phase === 'work'
+          ? `Set under way · ${sets}${Math.floor(elapsedSec / 60)} min in`
+          : `${sets}${Math.max(0, Math.floor(elapsedSec / 60))} min in`,
     )
-    setPosition(Infinity, elapsedSec, true)
+    // Resting toward a target, the bar shows the rest; otherwise the
+    // session runs on as a live stream with no bar.
+    if (phase === 'rest' && w.clock?.targetSec != null) {
+      setPosition(w.clock.targetSec, (now - w.clock.since) / 1000, true)
+    } else {
+      setPosition(Infinity, elapsedSec, true)
+    }
     navigator.mediaSession.playbackState = 'playing'
   } catch {
     /* media session quirks must never take down the app */

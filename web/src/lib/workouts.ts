@@ -1,4 +1,5 @@
 import type { Api } from './api'
+import type { SetClock, Splits } from './setClock'
 import { storageKey } from './storage'
 import { getUnitPref } from './units'
 
@@ -41,6 +42,10 @@ export interface WorkoutSet {
   side?: 'L' | 'R'
   /** Session-screen check-off state; stripped before the API sees it. */
   done?: boolean
+  /** Live sessions: how long the set took, from Start set to its tick. */
+  setSec?: number
+  /** Live sessions: the rest before this set. */
+  restSec?: number
 }
 
 export interface WorkoutExercise {
@@ -51,6 +56,9 @@ export interface WorkoutExercise {
 export interface IntervalSection {
   label: string
   durationSec: number
+  /** Saved sessions: what the section actually took, where that differs
+   * from the plan (cut short by a skip, or restarted). */
+  actualSec?: number
 }
 
 /** "How did it feel" — RP-style autoregulation input. */
@@ -103,11 +111,13 @@ export interface Workout {
     /** Repeat last time's numbers: no progression is prescribed today. */
     holdLoad?: boolean
   }
+  /** Live sessions: the set/rest clock. Client-only, like `coach`. */
+  clock?: SetClock
 }
 
 /** Drop rows the lifter never filled in and strip client-only flags. */
 export function finalizeWorkout(w: Workout): Workout {
-  const { coach: _coach, ...rest } = w
+  const { coach: _coach, clock: _clock, ...rest } = w
   return {
     ...rest,
     exercises: w.exercises
@@ -217,6 +227,19 @@ export interface TimerDraft {
   done?: { elapsedMs: number; at: number }
   /** What has been entered on the summary screen so far. */
   summary?: TimerSummary
+  /** Stopwatch timers: the Work/Rest splits, once the toggle is used. */
+  splits?: Splits
+  /** Planned timers: running time spent in each section, in ms, indexed
+   * like `sections` (null where a section was never reached). */
+  actualMs?: (number | null)[]
+  /** Where the time credited to `actualMs` runs up to. */
+  mark?: SectionMark
+}
+
+export interface SectionMark {
+  index: number
+  /** Timer-elapsed ms the credit has reached. */
+  atMs: number
 }
 
 export interface TimerSummary {
@@ -278,11 +301,53 @@ export function timerSnapshot(draft: TimerDraft, nowMs: number): TimerSnapshot {
   }
 }
 
-/** Move the running clock so overall elapsed lands on targetMs. */
+/**
+ * Credit the time run since the mark to the sections it was spent in, and
+ * move the mark up to elapsedMs. A clock that went backwards (a restart)
+ * credits nothing and just re-marks.
+ */
+export function creditTo(d: TimerDraft, elapsedMs: number): TimerDraft {
+  const sections = d.sections
+  if (sections.length === 0) return d
+  const mark = d.mark ?? { index: 0, atMs: 0 }
+  const actual = [...(d.actualMs ?? [])]
+  while (actual.length < sections.length) actual.push(null)
+  let i = mark.index
+  let pos = mark.atMs
+  if (elapsedMs >= pos) {
+    let end = 0
+    for (let k = 0; k <= i && k < sections.length; k++) {
+      end += sections[k].durationSec * 1000
+    }
+    while (i < sections.length) {
+      const upTo = Math.min(end, elapsedMs)
+      actual[i] = (actual[i] ?? 0) + Math.max(0, upTo - pos)
+      pos = upTo
+      if (pos < end || i === sections.length - 1) break
+      i += 1
+      end += sections[i].durationSec * 1000
+    }
+  } else {
+    i = timerSnapshot({ ...d, done: undefined, paused: true, pausedElapsedMs: elapsedMs }, 0).index
+  }
+  return { ...d, actualMs: actual, mark: { index: i, atMs: elapsedMs } }
+}
+
+/** Move the running clock so overall elapsed lands on targetMs. The jump
+ * itself is never credited as time spent. */
 function jumpTo(d: TimerDraft, elapsedMs: number, targetMs: number): TimerDraft {
-  return d.paused
-    ? { ...d, pausedElapsedMs: targetMs }
-    : { ...d, skipOffsetMs: d.skipOffsetMs + (targetMs - elapsedMs) }
+  const credited = creditTo(d, elapsedMs)
+  const moved = credited.paused
+    ? { ...credited, pausedElapsedMs: targetMs }
+    : {
+        ...credited,
+        skipOffsetMs: credited.skipOffsetMs + (targetMs - elapsedMs),
+      }
+  const index = timerSnapshot(
+    { ...moved, done: undefined, paused: true, pausedElapsedMs: targetMs },
+    0,
+  ).index
+  return { ...moved, mark: { index, atMs: targetMs } }
 }
 
 /** Jump to the start of the next section (no-op for stopwatch/finished). */

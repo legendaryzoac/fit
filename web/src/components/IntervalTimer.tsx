@@ -24,7 +24,14 @@ import {
 } from '../lib/templates'
 import { acquireWakeLock, releaseWakeLock } from '../lib/wakeLock'
 import {
+  closeSplits,
+  SPLIT_LABEL,
+  toggleSplit,
+  withActuals,
+} from '../lib/setClock'
+import {
   backSection,
+  creditTo,
   saveTimerDraft,
   skipSection,
   timerSnapshot,
@@ -422,6 +429,17 @@ export function IntervalSession({
     setDraft((d) => backSection(d, Date.now()))
   }
 
+  /** Stopwatch: close the running Work or Rest split and open the other.
+   * Splits run on the timer's own clock, so paused time never counts. */
+  function toggleSplitNow() {
+    setDraft((d) => {
+      const at = d.paused
+        ? d.pausedElapsedMs
+        : Date.now() - d.startEpoch + d.skipOffsetMs
+      return { ...d, splits: toggleSplit(d.splits, at) }
+    })
+  }
+
   // The way out that keeps nothing: the running timer's one-tap discard
   // and the summary's Discard button. The draft goes with it.
   function discard() {
@@ -447,6 +465,13 @@ export function IntervalSession({
       reached.push(s)
       acc += s.durationSec
     }
+    // Planned sections carry what they actually took; a stopwatch carries
+    // its Work/Rest splits, if the toggle was used
+    const splits = stopwatch && !recovery ? closeSplits(draft.splits, durMs) : []
+    const intervals =
+      sections.length > 0
+        ? withActuals(sections, creditTo(draft, durMs).actualMs)
+        : splits
     onSave({
       id: crypto.randomUUID(),
       // Approximate: paused time is excluded from the duration on purpose
@@ -461,7 +486,7 @@ export function IntervalSession({
       ...(recovery && { modality: draft.modality ?? ('stretch' as const) }),
       ...(recovery && feel !== undefined && { rating: { post: feel } }),
       ...(rpe !== undefined && { sessionRpe: rpe }),
-      ...(sections.length > 0 && { intervals: sections }),
+      ...(intervals.length > 0 && { intervals }),
       durationMin: Math.max(1, Math.round(durMs / 60_000)),
       distanceM: miles ? Math.round(Number(miles) * MILE) : undefined,
       notes: notes || undefined,
@@ -507,6 +532,11 @@ export function IntervalSession({
         <p className="text-display text-ink tabular-nums">
           {fmtSec((draft.done?.elapsedMs ?? 0) / 1000)}
         </p>
+        {stopwatch && !recovery && draft.splits && (
+          <SplitSummary
+            splits={closeSplits(draft.splits, draft.done?.elapsedMs ?? 0)}
+          />
+        )}
         <Field label="Title" htmlFor={titleId}>
           <TextInput
             id={titleId}
@@ -673,8 +703,20 @@ export function IntervalSession({
           onPause={pause}
           onResume={resume}
           onSkip={stopwatch ? undefined : skip}
+          skipLabel={
+            !recovery && sectionTone(current.label) === 'rest'
+              ? 'Start set'
+              : 'Skip'
+          }
           stopwatch={stopwatch}
         />
+        {stopwatch && !recovery && (
+          <SplitCard
+            splits={draft.splits}
+            elapsedMs={elapsedMs}
+            onToggle={toggleSplitNow}
+          />
+        )}
         {!stopwatch && (
           <List>
             {sections
@@ -784,5 +826,66 @@ export function IntervalSession({
     >
       <div className="mt-3 flex flex-col gap-3">{body}</div>
     </Sheet>
+  )
+}
+
+/**
+ * Stopwatch Work/Rest splits: the running split's time and one button to
+ * switch. Before the first tap the whole session so far is work.
+ */
+function SplitCard({
+  splits,
+  elapsedMs,
+  onToggle,
+}: {
+  splits: TimerDraft['splits']
+  elapsedMs: number
+  onToggle: () => void
+}) {
+  const phase = splits?.phase ?? 'work'
+  const splitSec = (elapsedMs - (splits?.sinceMs ?? 0)) / 1000
+  const recent = (splits?.done ?? []).slice(-4).reverse()
+  return (
+    <Card>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p
+            className={`text-eyebrow uppercase ${
+              phase === 'rest' ? 'text-sky-strong' : 'text-ember-strong'
+            }`}
+          >
+            {SPLIT_LABEL[phase]}
+          </p>
+          <p className="text-numeric-lg text-ink tabular-nums">
+            {fmtSec(splitSec)}
+          </p>
+        </div>
+        <Button variant={phase === 'rest' ? 'primary' : 'tonal'} onClick={onToggle}>
+          {phase === 'rest' ? 'Start work' : 'Start rest'}
+        </Button>
+      </div>
+      {recent.length > 0 && (
+        <p className="mt-2 text-caption text-ink-2 tabular-nums">
+          {recent
+            .map((s) => `${s.label} ${fmtSec(s.durationSec)}`)
+            .join(' · ')}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+/** Work and rest totals over a stopwatch session's splits. */
+function SplitSummary({ splits }: { splits: { label: string; durationSec: number }[] }) {
+  let work = 0
+  let rest = 0
+  for (const s of splits) {
+    if (s.label === SPLIT_LABEL.rest) rest += s.durationSec
+    else work += s.durationSec
+  }
+  return (
+    <p className="text-body text-ink-2 tabular-nums">
+      Work {fmtSec(work)} · Rest {fmtSec(rest)} · {splits.length} splits
+    </p>
   )
 }
