@@ -132,7 +132,7 @@ import {
 } from '../lib/progression'
 import { refreshMe, useMe } from '../lib/me'
 import { onMinimise, onResume, setInSession } from '../lib/sessionBus'
-import { useUnitPref } from '../lib/units'
+import { useUnitPref, type WeightUnit } from '../lib/units'
 import {
   currentBodyWeight,
   dismissWeighIn,
@@ -295,14 +295,48 @@ function ghostReps(
 }
 
 /** Effort a row is showing: inside a block the week's target (RPE ≈ 10 −
- * RIR), otherwise last time's rating. A deload deliberately has none —
- * "stop far from failure" is not a number to prefill. */
+ * RIR), or the one the coach was asked for, otherwise last time's rating.
+ * A deload deliberately has none — "stop far from failure" is not a
+ * number to prefill. */
 function ghostRpe(
   presc: Prescription | undefined,
   prev: WorkoutSet | undefined,
 ): number | undefined {
-  if (presc) return presc.rir != null ? 10 - presc.rir : undefined
+  if (presc && presc.rir !== undefined) {
+    return presc.rir != null ? 10 - presc.rir : undefined
+  }
   return prev?.rpe
+}
+
+/** The coach's asked-for targets as prescriptions, so the rows ghost and
+ * check off to them. A row without an effort target keeps last time's. */
+function coachPrescriptions(
+  targets: NonNullable<NonNullable<Workout['coach']>['targets']>,
+  names: string[],
+  setsByName: Record<string, number>,
+  unit: WeightUnit,
+): Record<string, Prescription> {
+  const out: Record<string, Prescription> = {}
+  for (const name of names) {
+    const t = targets[name]
+    if (!t) continue
+    const sets = setsByName[name] ?? 1
+    const parts = [
+      t.reps != null ? `${sets}×${t.reps}` : `${sets} sets`,
+      ...(t.weight != null ? [`@ ${t.weight} ${unit}`] : []),
+      ...(t.rpe != null ? [`· RPE ${t.rpe}`] : []),
+    ]
+    out[name] = {
+      ...(t.weight != null && { weight: t.weight }),
+      ...(t.reps != null && { targetReps: t.reps }),
+      repLow: t.reps ?? 0,
+      repHigh: t.reps ?? 0,
+      sets,
+      ...(t.rpe != null && { rir: 10 - t.rpe }),
+      note: `Coach: ${parts.join(' ')}`,
+    }
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -2187,7 +2221,7 @@ export function Workouts({
    * showed is what opens, with no further set changes applied. */
   function startRows(
     title: string,
-    rows: Array<{ name: string; sets: number }>,
+    rows: Array<{ name: string; sets: number; rpe?: number; reps?: number; weight?: number }>,
     holdLoad = false,
   ) {
     const w = newWorkout('strength')
@@ -2196,7 +2230,22 @@ export function Workouts({
       name: r.name,
       sets: Array.from({ length: r.sets }, () => ({})),
     }))
-    w.coach = { holdLoad }
+    const targets = Object.fromEntries(
+      rows
+        .filter((r) => r.rpe != null || r.reps != null)
+        .map((r) => [
+          r.name,
+          {
+            ...(r.rpe != null && { rpe: r.rpe }),
+            ...(r.reps != null && { reps: r.reps }),
+            ...(r.weight != null && { weight: r.weight }),
+          },
+        ]),
+    )
+    w.coach = {
+      holdLoad,
+      ...(Object.keys(targets).length > 0 && { targets }),
+    }
     setMode(beginStrength(w))
   }
 
@@ -2491,6 +2540,13 @@ export function Workouts({
           muscleLookup,
           usedByMuscle,
         )
+    }
+    // A session the coach composed to an asked-for effort or rep count:
+    // those are the rows' targets, the same way a block's are
+    const targets = m.workout.coach?.targets
+    if (!prescribe && m.isNew && targets) {
+      prescribe = (names, setsByName) =>
+        coachPrescriptions(targets, names, setsByName, m.workout.weightUnit)
     }
     return (
       <SessionEditor

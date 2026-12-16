@@ -26,7 +26,8 @@ const FOCUS_MUSCLES = [
 ]
 
 // Exercises and set counts are the model's to choose. Rep windows, loads
-// and effort are not: the engine derives them from the lift and the log.
+// and effort are not: the engine derives them from the lift and the log
+// (save the targets an athlete asks for on a composed session, below).
 const EXERCISE_ROW = {
   type: 'object',
   additionalProperties: false,
@@ -37,6 +38,28 @@ const EXERCISE_ROW = {
       description: 'Exercise name exactly as it appears in state.catalog.',
     },
     sets: { type: 'integer', description: 'Working sets, 1 to 6.' },
+  },
+} as const
+
+// A row of a session the coach composes for today. Effort and reps stay
+// the engine's unless the athlete asked for them ("keep RPE at 7", "sets
+// of 10"); then they ride on the row and the engine works out the load.
+const CUSTOM_EXERCISE_ROW = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'sets', 'rpe', 'reps'],
+  properties: {
+    ...EXERCISE_ROW.properties,
+    rpe: {
+      anyOf: [{ type: 'null' }, { type: 'number' }],
+      description:
+        'Target RPE for every set, 5 to 10 in half steps, only when the athlete asked for an effort (RPE 7, or 3 reps in reserve = RPE 7). Otherwise null.',
+    },
+    reps: {
+      anyOf: [{ type: 'null' }, { type: 'integer' }],
+      description:
+        'Target reps per set, 1 to 30, only when the athlete asked for a rep count or the goal they named calls for one. Otherwise null. Never a weight: the engine works the load out from the log.',
+    },
   },
 } as const
 
@@ -202,7 +225,7 @@ export function agentTools(strict: boolean): Anthropic.Tool[] {
                 required: ['title', 'exercises'],
                 properties: {
                   title: { type: 'string', description: 'Short session name.' },
-                  exercises: { type: 'array', items: EXERCISE_ROW },
+                  exercises: { type: 'array', items: CUSTOM_EXERCISE_ROW },
                 },
               },
             ],

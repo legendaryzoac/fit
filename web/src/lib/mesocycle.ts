@@ -414,8 +414,9 @@ export interface Prescription {
   repLow: number
   repHigh: number
   sets: number
-  /** null on the deload week. */
-  rir: number | null
+  /** null on the deload week; absent when the plan sets no effort (a
+   * coach target with reps only), so the row shows last time's. */
+  rir?: number | null
   /** Human line for the session card, e.g. "4×8 @ 335 lb · 2 RIR". */
   note: string
 }
@@ -519,7 +520,7 @@ function mapReps(
 // 1 of a block ghosts last block's near-failure weight and calls it 3 RIR.
 
 /** Load change per RIR step, by rep count — flatter at high reps. */
-function rirCoefficient(reps: number): number {
+export function rirCoefficient(reps: number): number {
   if (reps <= 5) return 0.035
   if (reps <= 12) return 0.03
   if (reps <= 20) return 0.025

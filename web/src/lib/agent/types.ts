@@ -127,6 +127,12 @@ export interface PlannedExercise {
   sets: number
   /** "185 lb × 8" when the engine has a prescription. */
   target?: string
+  /** A composed session only: the effort, reps and load the athlete asked
+   * the coach for ("keep RPE at 7"), which the session shows as its
+   * ghosts. The weight is the engine's, worked out from the log. */
+  rpe?: number
+  reps?: number
+  weight?: number
 }
 
 interface ItemBase {
