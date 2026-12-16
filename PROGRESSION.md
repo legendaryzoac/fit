@@ -52,6 +52,16 @@ deadlifts / lunges are being logged.
   week without stacking one on an unrecovered muscle. A block's schedule
   owns its own spacing; the rule is checked where nothing else decides it,
   a session the coach composes with no block running (§8).
+- Same day: **a muscle is trained once a day**. Two lifting sessions in
+  one day are fine when they split the body (chest and triceps in the
+  morning, legs at night), and the coach builds a second one when asked.
+  Any exercise in it for a muscle already trained that day is dropped by
+  the engine, block day, template or composed session alike, and a
+  deadlift counts as the hamstrings and glutes. Unlike the 48-hour rule
+  this one is not waived on request: the first session's damage is hours
+  old, not a day or two. The card carries the caveats (fatigue still
+  adds up: eat between sessions, leave a rep or two more in reserve, and
+  move one session if both start to drag).
 
 ## 3. Feedback decision table
 

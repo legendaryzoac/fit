@@ -11,7 +11,14 @@ import {
 } from '../progression'
 import { cardioMinutes, checkCardio } from './cardio'
 import type { Catalog } from './catalog'
-import { openTraining, rested } from './open'
+import {
+  liftedToday,
+  openTraining,
+  rested,
+  secondLiftCaveat,
+  trainedEarlier,
+  type LiftedToday,
+} from './open'
 import {
   applyTrim,
   generatedRoutine,
@@ -182,6 +189,32 @@ export function warnUnrested(
   }
 }
 
+/**
+ * A muscle is trained once a day (PROGRESSION.md §2). A second lifting
+ * session on a day something is already logged keeps only the muscles the
+ * earlier session left alone; the rest is dropped, and the card says why.
+ * Unlike the 48-hour note, this one is not the athlete's to waive.
+ */
+export function dropTrainedToday(
+  rows: PlannedExercise[],
+  where: string,
+  earlier: LiftedToday | null,
+  lookup: (name: string) => string | undefined,
+  adjustments: string[],
+): PlannedExercise[] {
+  if (!earlier) return rows
+  const when = earlier.titles.join(' and ')
+  return rows.filter((r) => {
+    const muscle = lookup(r.name)
+    const clash = muscle && trainedEarlier(muscle, earlier.muscles)
+    if (!clash) return true
+    adjustments.push(
+      `${where}: dropped ${r.name}; ${clash} was already trained today (${when}), and a muscle is trained once a day.`,
+    )
+    return false
+  })
+}
+
 function checkTrim(
   raw: unknown,
   session: PlannedExercise[],
@@ -277,6 +310,7 @@ export function checkDayPlan(
   const pending: Array<{ at: number; kind: 'warmup' | 'cooldown'; note: string }> = []
   let customUsed = false
   let cardioUsed = false
+  const earlier = liftedToday(ctx)
 
   rawItems.slice(0, MAX_ITEMS).forEach((raw, n) => {
     if (!isObject(raw)) return
@@ -306,9 +340,16 @@ export function checkDayPlan(
         adjustments,
         MAX_CUSTOM_EXERCISES,
       )
-      const exercises = capToWeek(rows, title, ctx, adjustments)
+      const fresh = dropTrainedToday(rows, title, earlier, ctx.lookup, adjustments)
+      if (rows.length > 0 && fresh.length === 0) {
+        errors.push(
+          `${title}: every muscle it trains was already trained today (${earlier?.titles.join(' and ')}). Compose it from other muscles, or plan recovery.`,
+        )
+        return
+      }
+      const exercises = capToWeek(fresh, title, ctx, adjustments)
       warnUnrested(exercises, title, ctx, warnings)
-      if (rows.length > 0 && exercises.length === 0) {
+      if (fresh.length > 0 && exercises.length === 0) {
         errors.push(
           `${title}: every muscle it trains is already at its weekly maximum. Plan recovery, or other muscles.`,
         )
@@ -409,9 +450,21 @@ export function checkDayPlan(
         `${option.title}: the deload week already lightens the load, so loads are not held.`,
       )
     }
-    const trimmed = reshapes
+    const applied = reshapes
       ? applyTrim(option.exercises, trim, ctx.lookup)
       : option.exercises
+    const dropped: string[] = []
+    const trimmed =
+      option.session === 'strength'
+        ? dropTrainedToday(applied, option.title, earlier, ctx.lookup, dropped)
+        : applied
+    // Everything in it was trained today already: most likely it is the
+    // session that was logged, so it is left off rather than refused
+    if (applied.length > 0 && trimmed.length === 0) {
+      adjustments.push(`${option.title}: left off; everything it trains was already trained today.`)
+      return
+    }
+    adjustments.push(...dropped)
     // A held day repeats last time, so the engine's progressed targets
     // would promise numbers the session will not ask for
     const exercises = trim?.holdLoad
@@ -503,6 +556,19 @@ export function checkDayPlan(
       minutes: Math.max(1, Math.round(total / 60)),
       ...(p.note && { note: p.note }),
     })
+  }
+
+  // A second lift today is allowed, with its caveats on the card
+  if (earlier && items.some(isStrength)) {
+    warnings.push(secondLiftCaveat(earlier.titles))
+    const picked = items.find(
+      (i) => i.kind === 'template' && i.session === 'strength' && i.exercises.length === 0,
+    )
+    if (picked && earlier.muscles.length > 0) {
+      warnings.push(
+        `${picked.title}: its exercises are picked at the start, so pick none for ${earlier.muscles.join(', ')}.`,
+      )
+    }
   }
 
   if (errors.length > 0) return { plan: null, errors, adjustments, warnings }
