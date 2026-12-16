@@ -10,6 +10,7 @@ import {
   weeklySetsByMuscle,
 } from '../progression'
 import { cardioMinutes, checkCardio } from './cardio'
+import { coachTargets, readTargets, targetLine } from './targets'
 import type { Catalog } from './catalog'
 import {
   liftedToday,
@@ -280,6 +281,42 @@ function checkTrim(
   return Object.keys(trim).length > 0 ? trim : undefined
 }
 
+/**
+ * The effort and reps the coach wrote on a composed session's rows, with
+ * the weight that hits them from each lift's last session. Rows without
+ * either are left as they are: the session then ghosts last time's.
+ */
+export function withTargets(
+  rows: PlannedExercise[],
+  raw: unknown,
+  where: string,
+  catalog: Catalog,
+  ctx: AgentContext,
+  adjustments: string[],
+): PlannedExercise[] {
+  if (!Array.isArray(raw)) return rows
+  const asked = new Map<string, { rpe?: number; reps?: number }>()
+  let clamped = false
+  for (const r of raw) {
+    if (!isObject(r)) continue
+    const name = catalog.resolve(text(r.name, 80))
+    if (!name || asked.has(name)) continue
+    const t = readTargets(r)
+    clamped ||= t.clamped
+    if (t.rpe != null || t.reps != null) asked.set(name, t)
+  }
+  if (clamped) {
+    adjustments.push(`${where}: targets kept to RPE 5 to 10 and 1 to 30 reps.`)
+  }
+  return rows.map((r) => {
+    const a = asked.get(r.name)
+    if (!a) return r
+    const t = coachTargets(r.name, a, ctx.workouts, ctx.unit)
+    const target = targetLine(t, r.sets)
+    return { ...r, ...t, ...(target && { target }) }
+  })
+}
+
 /** True for the items a warm-up or cool-down can be built around. */
 const isStrength = (i: DayPlanItem): boolean =>
   (i.kind === 'block' && i.session === 'strength') ||
@@ -347,7 +384,14 @@ export function checkDayPlan(
         )
         return
       }
-      const exercises = capToWeek(fresh, title, ctx, adjustments)
+      const exercises = withTargets(
+        capToWeek(fresh, title, ctx, adjustments),
+        c.exercises,
+        title,
+        catalog,
+        ctx,
+        adjustments,
+      )
       warnUnrested(exercises, title, ctx, warnings)
       if (fresh.length > 0 && exercises.length === 0) {
         errors.push(

@@ -102,6 +102,9 @@ export interface Workout {
   coach?: {
     /** Repeat last time's numbers: no progression is prescribed today. */
     holdLoad?: boolean
+    /** Targets the athlete asked the coach for, by exercise name: the
+     * rows ghost these instead of last time's. */
+    targets?: Record<string, { rpe?: number; reps?: number; weight?: number }>
   }
 }
 

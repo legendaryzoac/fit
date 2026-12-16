@@ -145,6 +145,18 @@ const NO_TRIM = {
 
 // ---- planning a day ----
 
+/** The asked-for effort and reps on every row; rows stay bare without. */
+function withAsked(
+  rows: Array<{ name: string; sets: number }>,
+  mods: { rpe?: number; reps?: number },
+) {
+  return rows.map((r) => ({
+    ...r,
+    ...(mods.rpe != null && { rpe: mods.rpe }),
+    ...(mods.reps != null && { reps: mods.reps }),
+  }))
+}
+
 interface Mods {
   minutes?: number
   /** The athlete said they are run down or sore. */
@@ -171,6 +183,10 @@ interface Mods {
   /** Asked for a session to be built ("build me a workout", "another
    * session"): on a day that is already done, a second one. */
   wantsSession?: boolean
+  /** An effort or rep target for a composed session ("keep RPE at 7",
+   * "2 in the tank", "sets of 10"): written on every row. */
+  rpe?: number
+  reps?: number
 }
 
 const PART_MUSCLES: Record<string, string[]> = {
@@ -238,6 +254,25 @@ function readMinutes(t: string): number | undefined {
     return 30
   }
   return undefined
+}
+
+/** "RPE 7", "keeping RPE at 7.5", "2 RIR", "two in the tank", "sets of 10". */
+export function readSetTargets(t: string): { rpe?: number; reps?: number } {
+  const out: { rpe?: number; reps?: number } = {}
+  const words: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4 }
+  const rpe =
+    t.match(/\brpe\s*(?:of|at|@|=|:|around|about|~)?\s*(\d{1,2}(?:\.5)?)\b/) ??
+    t.match(/\b(\d{1,2}(?:\.5)?)\s*rpe\b/)
+  const rir = t.match(
+    /\b(\d|zero|one|two|three|four)\s*(?:rir|reps? in reserve|(?:reps? )?in the tank)\b/,
+  )
+  if (rpe) out.rpe = Number(rpe[1])
+  else if (rir) out.rpe = 10 - (words[rir[1]] ?? Number(rir[1]))
+  const reps =
+    t.match(/\bsets? of\s*(\d{1,2})\b/) ??
+    t.match(/\b(\d{1,2})\s*reps?\b(?!\s*in\b)/)
+  if (reps) out.reps = Number(reps[1])
+  return out
 }
 
 function checkinFrom(t: string): Record<string, number> | null {
@@ -351,6 +386,7 @@ function readMods(t: string, state: State): Mods {
     mods.wantsSession = true
     if (!mods.wantsCardio) mods.wantsLift = true
   }
+  Object.assign(mods, readSetTargets(t))
   return mods
 }
 
@@ -556,7 +592,7 @@ function planDay(
           { option_id: 'cooldown', note: '', trim: NO_TRIM },
           ...evening,
         ],
-        custom_session: { title: 'Full body', exercises: short },
+        custom_session: { title: 'Full body', exercises: withAsked(short, mods) },
       }),
     )
   }
@@ -783,7 +819,7 @@ function composedSecondLift(
         { option_id: 'cooldown', note: '', trim: NO_TRIM },
         ...evening,
       ],
-      custom_session: { title, exercises: rows },
+      custom_session: { title, exercises: withAsked(rows, mods) },
     }),
   )
 }
@@ -1032,7 +1068,7 @@ function openSession(
       ],
       custom_session: {
         title,
-        exercises: rows.map(({ name, sets }) => ({ name, sets })),
+        exercises: withAsked(rows.map(({ name, sets }) => ({ name, sets })), mods),
       },
     }),
   )

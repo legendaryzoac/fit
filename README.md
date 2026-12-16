@@ -37,6 +37,9 @@ today?"* — then works out the answer with you. The coach can:
 - train you without a block: ask for a workout on whatever day suits you and
   it composes one from the muscles that are rested (about 48 hours since
   they were last trained) and short of their week, your focus muscles first;
+- take an effort or rep target when you give one ("a hypertrophy leg day,
+  keeping RPE at 7"): every row ghosts that RPE and those reps, with a
+  weight moved from your last session of the lift to match;
 - build a second lift on a day one is already logged, when you ask for it
   (chest in the morning, legs at night): never the same muscles twice in a
   day, and the card carries the caveats that come with a double day;

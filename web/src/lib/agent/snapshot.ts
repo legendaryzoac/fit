@@ -258,7 +258,12 @@ export function prepare(ctx: AgentContext): Prepared {
               i.kind === 'custom' ? 'custom' : i.key.slice(i.key.indexOf(':') + 1),
             title: i.title,
             ...(i.kind === 'custom' && {
-              exercises: i.exercises.map((e) => ({ name: e.name, sets: e.sets })),
+              exercises: i.exercises.map((e) => ({
+                name: e.name,
+                sets: e.sets,
+                ...(e.rpe != null && { rpe: e.rpe }),
+                ...(e.reps != null && { reps: e.reps }),
+              })),
             }),
             ...(i.kind === 'cardio' && { cardio: cardioForModel(i.sections) }),
             ...('trim' in i && i.trim && { trim: trimForModel(i.trim) }),
