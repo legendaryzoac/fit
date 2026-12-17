@@ -66,8 +66,9 @@ plus sleep-stage breakdowns and sleep performance, all ingested from WHOOP.
 - **Set and rest timing** — the session bar shows two clocks: the current
   set or rest, and total time. Ticking a set off starts rest; *Start set*
   ends it. Each exercise has a rest target (longer for heavy barbell lifts)
-  that beeps and buzzes when reached; *Settings → Rest alerts* turns that
-  off. Each set keeps its own time and the rest before it.
+  that beeps and buzzes when reached. Each set keeps its own time and the
+  rest before it. *Settings → Set and rest timing* turns all of this off,
+  timer splits included; *Rest alerts* turns off just the beep and buzz.
 - **Templates** — save and reuse session layouts.
 - **Offline-first** — drafts live in localStorage and survive a dead phone
   battery mid-workout; writes are local-first and replay through an offline

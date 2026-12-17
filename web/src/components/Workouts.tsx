@@ -68,6 +68,7 @@ import {
 import { strapSummary, useStrapMetrics } from '../lib/strap'
 import {
   checkSet,
+  getSetTimingPref,
   restTargetSec,
   setRestTarget,
   startSet,
@@ -556,8 +557,10 @@ function SessionEditor({
     })
   }
 
-  /** A live session times its sets; past sessions and edits do not. */
-  const timed = isNew && !past
+  /** A live session times its sets, unless timing is switched off; past
+   * sessions and edits never do. Read each render: the 1 s tick picks up
+   * a change made in settings mid-session. */
+  const timed = isNew && !past && getSetTimingPref()
 
   function toggleDone(ei: number, si: number, prev: WorkoutSet | undefined) {
     const current = w.exercises[ei].sets[si]
@@ -928,9 +931,15 @@ function SessionEditor({
               />
             ) : (
               <div className="flex min-w-0 items-baseline gap-2">
-                <span className="truncate text-body font-medium text-ink">
-                  {fmtDate(w.start)}
-                </span>
+                {isNew ? (
+                  <span className="text-numeric-lg text-ink">
+                    {fmtSec((now - new Date(w.start).getTime()) / 1000)}
+                  </span>
+                ) : (
+                  <span className="truncate text-body font-medium text-ink">
+                    {fmtDate(w.start)}
+                  </span>
+                )}
                 {totalCount > 0 && (
                   <span className="shrink-0 text-caption text-ink-2">
                     {past ? enteredCount : doneCount} of {totalCount} sets
@@ -959,6 +968,11 @@ function SessionEditor({
                   onStartSet={beginSet}
                 />
               </>
+            ) : isNew ? (
+              <Progress
+                value={totalCount > 0 ? doneCount / totalCount : 0}
+                label="Sets done"
+              />
             ) : undefined
           }
         />

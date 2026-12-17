@@ -128,6 +128,27 @@ export function setRestTarget(name: string, sec: number): number {
   return clamped
 }
 
+// ---- the feature switch ----
+
+const TIMING_KEY = 'fit.setTiming'
+
+/**
+ * Set and rest timing as a whole: the two clocks, Start set, rest targets,
+ * stopwatch splits and actual section times. On unless turned off in
+ * settings. Off, sessions run and save as they did before it existed.
+ */
+export function getSetTimingPref(): boolean {
+  try {
+    return localStorage.getItem(storageKey(TIMING_KEY)) !== '0'
+  } catch {
+    return true
+  }
+}
+
+export function setSetTimingPref(on: boolean): void {
+  localStorage.setItem(storageKey(TIMING_KEY), on ? '1' : '0')
+}
+
 // ---- rest alert ----
 
 const ALERTS_KEY = 'fit.restAlerts'
@@ -169,7 +190,7 @@ export function restAlertDue(
 export function maybeAlertRest(clock: SetClock | undefined, now: number): void {
   if (!restAlertDue(clock, now, alertedSince)) return
   alertedSince = clock!.since
-  if (getRestAlertsPref()) cue(2)
+  if (getSetTimingPref() && getRestAlertsPref()) cue(2)
 }
 
 // ---- stopwatch splits ----

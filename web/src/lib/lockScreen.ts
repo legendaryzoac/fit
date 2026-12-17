@@ -17,7 +17,12 @@
 // interval kept as a fallback.
 
 import { cue, primeCue, warnCue } from './cue'
-import { maybeAlertRest, shownPhase, SPLIT_LABEL } from './setClock'
+import {
+  getSetTimingPref,
+  maybeAlertRest,
+  shownPhase,
+  SPLIT_LABEL,
+} from './setClock'
 import { fmtSec, isTransition } from './templates'
 import { storageKey } from './storage'
 import {
@@ -330,7 +335,9 @@ function tick(): void {
         setMeta(
           timer.title ??
             (timer.kind === 'recovery' ? 'Free stretch' : 'Cardio timer'),
-          (timer.splits ? `${SPLIT_LABEL[timer.splits.phase]} · ` : '') +
+          (timer.splits && getSetTimingPref()
+            ? `${SPLIT_LABEL[timer.splits.phase]} · `
+            : '') +
             `${Math.floor(snap.elapsedMs / 60_000)} min elapsed`,
         )
         setPosition(Infinity, snap.elapsedMs / 1000, !timer.paused)
@@ -377,7 +384,7 @@ function tick(): void {
     const elapsedSec = (now - new Date(w.start).getTime()) / 1000
     // The rest alert has to fire with the phone locked, too
     maybeAlertRest(w.clock, now)
-    const phase = shownPhase(w.clock, now)
+    const phase = getSetTimingPref() ? shownPhase(w.clock, now) : 'idle'
     const sets =
       totals.total > 0 ? `${totals.done}/${totals.total} sets · ` : ''
     // Static title per exercise; the artist line changes with the phase

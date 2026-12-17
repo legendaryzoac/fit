@@ -25,6 +25,7 @@ import {
 import { acquireWakeLock, releaseWakeLock } from '../lib/wakeLock'
 import {
   closeSplits,
+  getSetTimingPref,
   SPLIT_LABEL,
   toggleSplit,
   withActuals,
@@ -467,10 +468,14 @@ export function IntervalSession({
     }
     // Planned sections carry what they actually took; a stopwatch carries
     // its Work/Rest splits, if the toggle was used
-    const splits = stopwatch && !recovery ? closeSplits(draft.splits, durMs) : []
+    const timing = getSetTimingPref()
+    const splits =
+      timing && stopwatch && !recovery ? closeSplits(draft.splits, durMs) : []
     const intervals =
       sections.length > 0
-        ? withActuals(sections, creditTo(draft, durMs).actualMs)
+        ? timing
+          ? withActuals(sections, creditTo(draft, durMs).actualMs)
+          : sections
         : splits
     onSave({
       id: crypto.randomUUID(),
@@ -520,6 +525,8 @@ export function IntervalSession({
         ? 'Run'
         : 'Intervals')
 
+  // Set and rest timing can be switched off in settings, even mid-session
+  const timing = getSetTimingPref()
   let body
   if (phase === 'done') {
     const linkCandidates = sessions.filter(
@@ -532,7 +539,7 @@ export function IntervalSession({
         <p className="text-display text-ink tabular-nums">
           {fmtSec((draft.done?.elapsedMs ?? 0) / 1000)}
         </p>
-        {stopwatch && !recovery && draft.splits && (
+        {timing && stopwatch && !recovery && draft.splits && (
           <SplitSummary
             splits={closeSplits(draft.splits, draft.done?.elapsedMs ?? 0)}
           />
@@ -704,13 +711,13 @@ export function IntervalSession({
           onResume={resume}
           onSkip={stopwatch ? undefined : skip}
           skipLabel={
-            !recovery && sectionTone(current.label) === 'rest'
+            timing && !recovery && sectionTone(current.label) === 'rest'
               ? 'Start set'
               : 'Skip'
           }
           stopwatch={stopwatch}
         />
-        {stopwatch && !recovery && (
+        {timing && stopwatch && !recovery && (
           <SplitCard
             splits={draft.splits}
             elapsedMs={elapsedMs}

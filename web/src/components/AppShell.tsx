@@ -12,7 +12,12 @@ import {
   subscribeOverlay,
 } from '../lib/sessionBus'
 import { fmtSec } from '../lib/templates'
-import { maybeAlertRest, shownPhase, SPLIT_LABEL } from '../lib/setClock'
+import {
+  getSetTimingPref,
+  maybeAlertRest,
+  shownPhase,
+  SPLIT_LABEL,
+} from '../lib/setClock'
 import {
   loadDraft,
   loadTimerDraft,
@@ -220,7 +225,10 @@ function ShellDock({
       if (td) {
         const snap = timerSnapshot(td, Date.now())
         // A stopwatch split into Work and Rest shows the running split
-        const split = snap.stopwatch && !snap.finished ? td.splits : undefined
+        const split =
+          snap.stopwatch && !snap.finished && getSetTimingPref()
+            ? td.splits
+            : undefined
         const label = snap.finished
           ? 'Done'
           : split
@@ -245,7 +253,7 @@ function ShellDock({
       } else if (sd) {
         const now = Date.now()
         maybeAlertRest(sd.clock, now)
-        const phase = shownPhase(sd.clock, now)
+        const phase = getSetTimingPref() ? shownPhase(sd.clock, now) : 'idle'
         const elapsed = (now - new Date(sd.start).getTime()) / 1000
         let done = 0
         let total = 0
