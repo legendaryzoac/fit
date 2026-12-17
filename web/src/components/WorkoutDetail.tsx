@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { epley } from '../lib/analytics'
 import { mesoWeek, type Mesocycle } from '../lib/mesocycle'
-import { fmtSec, totalSec } from '../lib/templates'
+import { averageRest, workRestTotals } from '../lib/setClock'
+import { fmtSec, sectionTone, totalSec } from '../lib/templates'
 import {
   workoutVolume,
   type DifficultyRating,
@@ -155,13 +156,45 @@ export function WorkoutDetail({
 
   // Timer sessions: the plan they ran and what they covered.
   const timerRows: Array<{ title: string; sub?: string; trail: string }> = []
-  if (w.intervals && w.intervals.length > 0) {
+  // Live lifting sessions: the time under the bar and between sets
+  const allSets = w.exercises.flatMap((e) => e.sets)
+  const timing = workRestTotals(allSets)
+  const avgRest = averageRest(allSets)
+  if (timing && timing.workSec > 0) {
+    timerRows.push({ title: 'Time in sets', trail: fmtSec(timing.workSec) })
+  }
+  if (timing && timing.restSec > 0) {
     timerRows.push({
-      title: 'Intervals',
-      sub: `${w.intervals.length} sections`,
-      trail: fmtSec(totalSec(w.intervals)),
+      title: 'Time resting',
+      sub: avgRest != null ? `${fmtSec(avgRest)} average between sets` : undefined,
+      trail: fmtSec(timing.restSec),
     })
   }
+  if (w.intervals && w.intervals.length > 0) {
+    const spent = (s: { durationSec: number; actualSec?: number }) =>
+      s.actualSec ?? s.durationSec
+    let restSec = 0
+    for (const s of w.intervals) {
+      if (sectionTone(s.label) === 'rest') restSec += spent(s)
+    }
+    const allSec = w.intervals.reduce((n, s) => n + spent(s), 0)
+    timerRows.push({
+      title: 'Intervals',
+      sub:
+        w.kind !== 'recovery' && restSec > 0
+          ? `${w.intervals.length} sections · ${fmtSec(allSec - restSec)} work, ${fmtSec(restSec)} rest`
+          : `${w.intervals.length} sections`,
+      trail: fmtSec(
+        w.intervals.some((s) => s.actualSec != null) ? allSec : totalSec(w.intervals),
+      ),
+    })
+  }
+  // Each section as it ran, for interval work and stopwatch splits.
+  // Recovery routines are mostly lead-ins and holds: their summary is enough.
+  const sectionRows =
+    w.kind !== 'recovery' && w.intervals && w.intervals.length <= 40
+      ? w.intervals
+      : []
   if (w.durationMin != null && w.kind !== 'recovery') {
     timerRows.push({ title: 'Duration', trail: `${w.durationMin} min` })
   }
@@ -277,7 +310,10 @@ export function WorkoutDetail({
                   }
                   sub={`${e.sets.length} ${unit} · ${e.sets
                     .map((s) => setSummary(w.kind, s))
-                    .join(', ')}`}
+                    .join(', ')}${(() => {
+                    const rest = averageRest(e.sets)
+                    return rest != null ? ` · rest ${fmtSec(rest)}` : ''
+                  })()}`}
                   trail={rpe != null ? `@ ${rpe}` : undefined}
                 />
               )
@@ -289,6 +325,23 @@ export function WorkoutDetail({
           <List>
             {timerRows.map((r) => (
               <ListItem key={r.title} title={r.title} sub={r.sub} trail={r.trail} />
+            ))}
+          </List>
+        )}
+
+        {sectionRows.length > 0 && (
+          <List>
+            {sectionRows.map((s, i) => (
+              <ListItem
+                key={i}
+                title={s.label}
+                sub={
+                  s.actualSec != null
+                    ? `Planned ${fmtSec(s.durationSec)}`
+                    : undefined
+                }
+                trail={fmtSec(s.actualSec ?? s.durationSec)}
+              />
             ))}
           </List>
         )}

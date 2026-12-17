@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { Api } from '../../lib/api'
 import { confirm } from '../../lib/confirm'
 import { lockScreenSupported } from '../../lib/lockScreen'
+import {
+  getRestAlertsPref,
+  getSetTimingPref,
+  setRestAlertsPref,
+  setSetTimingPref,
+} from '../../lib/setClock'
 import { refreshMe, useMe } from '../../lib/me'
 import {
   getThemePref,
@@ -14,6 +20,7 @@ import { getUnitPref, setUnitPref, subscribeUnit, type WeightUnit } from '../../
 import { Banner } from '../cadence/Banner'
 import { Button } from '../cadence/Button'
 import { ListItem } from '../cadence/ListItem'
+import { Switch } from '../cadence/Switch'
 import { StatusPill } from '../cadence/StatusPill'
 import { CoachSettings } from '../coach/CoachSettings'
 import { LockScreenSwitch } from '../LockScreenSwitch'
@@ -210,6 +217,12 @@ export function SettingsSheet({
         />
       </div>
 
+      <div className="mt-6 h-px bg-hairline" />
+
+      <div className="mt-6 flex flex-col gap-3">
+        <TimingSwitches />
+      </div>
+
       {lockScreenSupported() && (
         <>
           <div className="mt-6 h-px bg-hairline" />
@@ -254,5 +267,38 @@ export function SettingsSheet({
         {demo ? 'Exit demo' : 'Sign out'}
       </button>
     </Sheet>
+  )
+}
+
+/**
+ * Set and rest timing (off by default) and its rest alert (on once timing
+ * is). The alert has its own switch; with timing off there is no rest to
+ * alert on.
+ */
+function TimingSwitches() {
+  const [timing, setTiming] = useState(getSetTimingPref)
+  const [alerts, setAlerts] = useState(getRestAlertsPref)
+  return (
+    <>
+      <Switch
+        checked={timing}
+        onChange={(next) => {
+          setSetTimingPref(next)
+          setTiming(next)
+        }}
+        label="Set and rest timing"
+        help="Time sets, rests and timer splits"
+      />
+      <Switch
+        checked={timing && alerts}
+        disabled={!timing}
+        onChange={(next) => {
+          setRestAlertsPref(next)
+          setAlerts(next)
+        }}
+        label="Rest alerts"
+        help="Beep and buzz when rest reaches its target"
+      />
+    </>
   )
 }

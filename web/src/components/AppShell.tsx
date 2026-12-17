@@ -13,6 +13,12 @@ import {
 } from '../lib/sessionBus'
 import { fmtSec } from '../lib/templates'
 import {
+  getSetTimingPref,
+  maybeAlertRest,
+  shownPhase,
+  SPLIT_LABEL,
+} from '../lib/setClock'
+import {
   loadDraft,
   loadTimerDraft,
   saveTimerDraft,
@@ -218,15 +224,24 @@ function ShellDock({
       const sd = td ? null : loadDraft()
       if (td) {
         const snap = timerSnapshot(td, Date.now())
+        // A stopwatch split into Work and Rest shows the running split
+        const split =
+          snap.stopwatch && !snap.finished && getSetTimingPref()
+            ? td.splits
+            : undefined
         const label = snap.finished
           ? 'Done'
-          : snap.stopwatch
-            ? 'Elapsed'
-            : (snap.section?.label ?? 'Work')
+          : split
+            ? SPLIT_LABEL[split.phase]
+            : snap.stopwatch
+              ? 'Elapsed'
+              : (snap.section?.label ?? 'Work')
         setTimer({
           label,
           tone: snap.finished ? 'neutral' : toneFor(label),
-          time: snap.stopwatch
+          time: split
+            ? fmtSec((snap.elapsedMs - split.sinceMs) / 1000)
+            : snap.stopwatch
             ? fmtSec(snap.elapsedMs / 1000)
             : snap.finished
               ? fmtSec(td.done ? td.done.elapsedMs / 1000 : snap.totalSec)
@@ -236,7 +251,10 @@ function ShellDock({
         setTimerFinished(snap.finished)
         setLive(null)
       } else if (sd) {
-        const elapsed = (Date.now() - new Date(sd.start).getTime()) / 1000
+        const now = Date.now()
+        maybeAlertRest(sd.clock, now)
+        const phase = getSetTimingPref() ? shownPhase(sd.clock, now) : 'idle'
+        const elapsed = (now - new Date(sd.start).getTime()) / 1000
         let done = 0
         let total = 0
         for (const ex of sd.exercises) {
@@ -247,7 +265,10 @@ function ShellDock({
         }
         setLive({
           title: sd.title || 'Strength',
-          sub: `${fmtSec(elapsed)} · ${done} of ${total} sets`,
+          sub:
+            (phase !== 'idle' && sd.clock
+              ? `${phase === 'rest' ? 'Resting' : 'Set'} ${fmtSec((now - sd.clock.since) / 1000)} · ${fmtSec(elapsed)} total`
+              : fmtSec(elapsed)) + ` · ${done} of ${total} sets`,
         })
         setTimer(null)
       } else {
