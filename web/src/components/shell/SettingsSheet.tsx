@@ -271,8 +271,9 @@ export function SettingsSheet({
 }
 
 /**
- * Set and rest timing, and its rest alert, each on by default. The alert
- * has its own switch; with timing off there is no rest to alert on.
+ * Set and rest timing (off by default) and its rest alert (on once timing
+ * is). The alert has its own switch; with timing off there is no rest to
+ * alert on.
  */
 function TimingSwitches() {
   const [timing, setTiming] = useState(getSetTimingPref)

@@ -67,8 +67,9 @@ plus sleep-stage breakdowns and sleep performance, all ingested from WHOOP.
   set or rest, and total time. Ticking a set off starts rest; *Start set*
   ends it. Each exercise has a rest target (longer for heavy barbell lifts)
   that beeps and buzzes when reached. Each set keeps its own time and the
-  rest before it. *Settings → Set and rest timing* turns all of this off,
-  timer splits included; *Rest alerts* turns off just the beep and buzz.
+  rest before it. It is off by default: *Settings → Set and rest timing*
+  turns it on, timer splits included; *Rest alerts* turns off just the
+  beep and buzz.
 - **Templates** — save and reuse session layouts.
 - **Offline-first** — drafts live in localStorage and survive a dead phone
   battery mid-workout; writes are local-first and replay through an offline
@@ -81,8 +82,8 @@ plus sleep-stage breakdowns and sleep performance, all ingested from WHOOP.
 
 A full-screen countdown for speed and cardio sessions with color-coded
 warm-up / work / rest / cool-down sections, pause and skip, and audio plus
-vibration cues. It is timestamp-based, so it never drifts. On a rest,
-*Start set* begins the next interval early, and the saved session records
+vibration cues. It is timestamp-based, so it never drifts. With set and
+rest timing on, *Start set* on a rest begins the next interval early, and the saved session records
 how long each section actually took. The cardio stopwatch has a Work/Rest
 toggle that saves each split. Cardio sessions
 finish into a summary with mileage and a link to the matching WHOOP workout.

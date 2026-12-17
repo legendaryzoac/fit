@@ -134,14 +134,14 @@ const TIMING_KEY = 'fit.setTiming'
 
 /**
  * Set and rest timing as a whole: the two clocks, Start set, rest targets,
- * stopwatch splits and actual section times. On unless turned off in
- * settings. Off, sessions run and save as they did before it existed.
+ * stopwatch splits and actual section times. Off unless turned on in
+ * settings; off, sessions run and save as they did before it existed.
  */
 export function getSetTimingPref(): boolean {
   try {
-    return localStorage.getItem(storageKey(TIMING_KEY)) !== '0'
+    return localStorage.getItem(storageKey(TIMING_KEY)) === '1'
   } catch {
-    return true
+    return false
   }
 }
 
@@ -155,7 +155,7 @@ const ALERTS_KEY = 'fit.restAlerts'
 /** A target passed longer ago than this (an app reopened late) stays quiet. */
 const ALERT_WINDOW_MS = 60_000
 
-/** On unless turned off in settings. */
+/** On unless turned off in settings; only ever heard with timing on. */
 export function getRestAlertsPref(): boolean {
   try {
     return localStorage.getItem(storageKey(ALERTS_KEY)) !== '0'
