@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import type { Api } from '../lib/api'
 import {
   EQUIPMENT,
@@ -44,6 +44,7 @@ import { Segment } from './shell/Segment'
 import { confirm } from '../lib/confirm'
 import { Sheet } from './shell/Sheet'
 import { useSheetDismiss } from './shell/useSheetDismiss'
+import { useDragReorder } from './shell/useDragReorder'
 
 /** The lead circle per kind: barbell, bolt, wave. */
 export const KIND_LEAD: Record<WorkoutKind, { icon: ReactNode; tone: LeadTone }> = {
@@ -196,14 +197,9 @@ export function TemplateBuilder({
   // first and the real callback waits for the exit to finish.
   const { open, dismiss, onExited } = useSheetDismiss()
 
-  // Drag-to-reorder: exercise rows move as the handle crosses a neighbour's
-  // midpoint. Refs to the row elements let us read live positions on the fly.
-  // The live drag position lives in a ref (not just state) so the move logic
-  // stays out of state updaters — React double-invokes those in StrictMode,
-  // which would swap twice and cancel the reorder.
-  const rowRefs = useRef<(HTMLDivElement | null)[]>([])
-  const dragFrom = useRef<number | null>(null)
-  const [dragIndex, setDragIndex] = useState<number | null>(null)
+  // Drag-to-reorder: rows move as the handle crosses into a neighbour;
+  // the sheet scrolls while the finger rests near its edge.
+  const { dragIndex, handleProps, itemRef } = useDragReorder(moveExercise)
 
   const lookup = useMemo(() => makeMuscleLookup(customs), [customs])
 
@@ -318,62 +314,6 @@ export function TemplateBuilder({
   }
 
   const routineTotal = totalSec(routineToSections(items, transitionSec))
-
-  function onHandlePointerDown(ei: number, ev: React.PointerEvent) {
-    ev.preventDefault()
-    // preventDefault also suppresses the focus change a press would cause,
-    // so end any in-progress field edit explicitly — a Stepper draft is
-    // keyed to a list POSITION and must not attach to whichever row lands
-    // there after the reorder.
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
-    try {
-      // Capture keeps move events flowing to the handle once the finger
-      // wanders off it; if capture is unavailable the drag still works
-      // while the pointer stays over the handle.
-      ev.currentTarget.setPointerCapture(ev.pointerId)
-    } catch {
-      /* no active pointer (synthetic events, exotic devices) */
-    }
-    dragFrom.current = ei
-    setDragIndex(ei)
-  }
-
-  function onHandlePointerMove(ev: React.PointerEvent) {
-    const from = dragFrom.current
-    if (from === null) return
-    // Swap once the pointer clears the midpoint of an adjacent row.
-    const prev = rowRefs.current[from - 1]
-    if (prev) {
-      const r = prev.getBoundingClientRect()
-      if (ev.clientY < r.top + r.height / 2) {
-        moveExercise(from, from - 1)
-        dragFrom.current = from - 1
-        setDragIndex(from - 1)
-        return
-      }
-    }
-    const next = rowRefs.current[from + 1]
-    if (next) {
-      const r = next.getBoundingClientRect()
-      if (ev.clientY > r.top + r.height / 2) {
-        moveExercise(from, from + 1)
-        dragFrom.current = from + 1
-        setDragIndex(from + 1)
-      }
-    }
-  }
-
-  function onHandlePointerUp(ev: React.PointerEvent) {
-    try {
-      ev.currentTarget.releasePointerCapture(ev.pointerId)
-    } catch {
-      /* capture may never have been acquired */
-    }
-    dragFrom.current = null
-    setDragIndex(null)
-  }
 
   async function save() {
     const trimmed = name.trim()
@@ -492,11 +432,9 @@ export function TemplateBuilder({
                   return (
                     <div
                       key={i}
-                      ref={(el) => {
-                        rowRefs.current[i] = el
-                      }}
+                      ref={itemRef(i)}
                       className={`flex flex-col gap-2 py-2 ${
-                        dragIndex === i ? 'rounded-md bg-surface shadow-float' : ''
+                        dragIndex === i ? 'rounded-md bg-surface shadow-float dark:outline-2 dark:outline-offset-8 dark:outline-brand' : ''
                       }`}
                     >
                       {i > 0 && dragIndex !== i && (
@@ -514,10 +452,7 @@ export function TemplateBuilder({
                         <IconButton
                           size="sm"
                           label="Reorder"
-                          onPointerDown={(ev) => onHandlePointerDown(i, ev)}
-                          onPointerMove={onHandlePointerMove}
-                          onPointerUp={onHandlePointerUp}
-                          onPointerCancel={onHandlePointerUp}
+                          {...handleProps(i)}
                           className="touch-none cursor-grab select-none"
                         >
                           <IconGrip />
@@ -663,11 +598,9 @@ export function TemplateBuilder({
                   return (
                     <div
                       key={i}
-                      ref={(el) => {
-                        rowRefs.current[i] = el
-                      }}
+                      ref={itemRef(i)}
                       className={`flex flex-col gap-2 py-2 ${
-                        dragIndex === i ? 'rounded-md bg-surface shadow-float' : ''
+                        dragIndex === i ? 'rounded-md bg-surface shadow-float dark:outline-2 dark:outline-offset-8 dark:outline-brand' : ''
                       }`}
                     >
                       {i > 0 && dragIndex !== i && (
@@ -685,10 +618,7 @@ export function TemplateBuilder({
                         <IconButton
                           size="sm"
                           label="Reorder"
-                          onPointerDown={(ev) => onHandlePointerDown(i, ev)}
-                          onPointerMove={onHandlePointerMove}
-                          onPointerUp={onHandlePointerUp}
-                          onPointerCancel={onHandlePointerUp}
+                          {...handleProps(i)}
                           className="touch-none cursor-grab select-none"
                         >
                           <IconGrip />
