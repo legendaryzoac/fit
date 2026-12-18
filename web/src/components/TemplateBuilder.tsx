@@ -434,7 +434,7 @@ export function TemplateBuilder({
                       key={i}
                       ref={itemRef(i)}
                       className={`flex flex-col gap-2 py-2 ${
-                        dragIndex === i ? 'rounded-md bg-surface shadow-float' : ''
+                        dragIndex === i ? 'rounded-md bg-surface shadow-float dark:outline-2 dark:outline-offset-8 dark:outline-brand' : ''
                       }`}
                     >
                       {i > 0 && dragIndex !== i && (
@@ -600,7 +600,7 @@ export function TemplateBuilder({
                       key={i}
                       ref={itemRef(i)}
                       className={`flex flex-col gap-2 py-2 ${
-                        dragIndex === i ? 'rounded-md bg-surface shadow-float' : ''
+                        dragIndex === i ? 'rounded-md bg-surface shadow-float dark:outline-2 dark:outline-offset-8 dark:outline-brand' : ''
                       }`}
                     >
                       {i > 0 && dragIndex !== i && (

@@ -1069,7 +1069,7 @@ function SessionEditor({
             <div
               key={ei}
               ref={itemRef(ei)}
-              className={dragIndex === ei ? 'rounded-lg shadow-float' : ''}
+              className={dragIndex === ei ? 'rounded-lg shadow-float dark:outline-2 dark:outline-brand' : ''}
             >
               <Card>
                 <div className="flex items-center gap-2">
